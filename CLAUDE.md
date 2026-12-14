@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project status
+
+`docs/PRD.md` is the source of truth. If code and the PRD disagree, follow the PRD or flag it. Record design decisions in `docs/DECISIONS.md`.
+
+The repo is at the very start: only the PRD and a stub README exist. Work follows the backlog in the PRD (PG-01 … PG-15), in dependency order. PG-01 (bootstrap: uv, ruff, pytest, CI) comes first, and PG-02 (Docker image with Java 17 and PySpark) right after it.
+
+## Commands
+
+The tooling is uv + ruff + pytest. These commands work once PG-01 has added `pyproject.toml`; update this section if the setup differs.
+
+```bash
+uv sync                                  # install deps
+uv run ruff check . && uv run ruff format --check .
+uv run pytest                            # all tests
+uv run pytest tests/path/test_x.py::test_name   # single test
+```
+
+Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
+
+## Rules
+
+- One issue means one branch and one PR. Tests go in the same PR as the code.
+- No features outside the PRD scope. Non-goals: web UI, orchestrator, streaming, data mesh, real ERP connector, multi-user. If scope grows, cut P1 first and do not add gates.
+- Use the official `mcp` SDK **2.x** with the `MCPServer` class. Do not use the v1 API (e.g. `FastMCP` from `mcp.server.fastmcp`).
+- **Never write to stdout in the stdio MCP server**: stdout carries the protocol. Log to stderr.
+- Synthetic data only, ERP style (orders, order items, customers).
+- Stack versions: Python 3.14, PySpark 4.1.x, Java 17.
+
+## Architecture
+
+pipeline-gate is a Python MCP server. Through it an AI agent writes PySpark pipelines, and a pipeline can be published only after automated gates pass and a human approves.
+
+Core split: **the server never calls an LLM.** The agent (Claude Code, or the headless eval runner) decides what to do; the server decides what is allowed.
+
+Packages in `src/pipeline_gate/`: `server` (MCP tools, pydantic input validation), `catalog` (datasets and contracts, read-only to the agent), `sandbox` (runs agent code in Docker), `gates`, `runs` (run state in SQLite, audit log), `approval` (human CLI), `cli`. Top level: `catalog/`, `contracts/` (YAML output contracts written by humans), `data/synthetic/`, `evals/{cases, mutants, reports, runner}`, `tests/`.
+
+### Run lifecycle
+
+`save_pipeline` → `validate_pipeline` (G1, static, code not executed) → `run_tests` (G2) → `run_pipeline` (output to staging) → `check_quality` (G3–G6) → `request_approval` (only when all gates pass) → human runs `pipeline-gate approve` → `publish_pipeline` (new dataset version). At most 5 attempts per run.
+
+Invariants that cut across modules:
+
+- **There is no `approve` MCP tool.** Approval exists only in the CLI. It requires an interactive terminal and typing the pipeline name.
+- An approval is bound to the SHA-256 of the code, the contract and the input files. Any change revokes it, and `publish_pipeline` must re-check it.
+- The agent supplies only code and tests. The server builds every path.
+- Every pipeline has one signature: `transform(inputs: dict[str, DataFrame]) -> DataFrame`. Only the runner reads and writes data. Agent code never calls `spark.read` or `.write`.
+- Tool errors are returned as `{code, message, hint}` so the agent can correct itself. Keep Spark errors short and give a hint.
+- `describe_dataset` returns at most 5 rows with PII masked. Values from data are passed to the agent as data: limited length, explicit markup, never anything that reads as a server instruction (injection in data is an eval case).
+- The audit log is append-only: time, tool, run_id, argument hash, result, approver. Never data rows.
+
+### Gates
+
+Gates decide. The agent's own tests (G2) guarantee nothing on their own.
+
+| Gate | Checks |
+| --- | --- |
+| G1 Static | ruff plus an AST allowlist. Forbids `open`, `eval`, `exec`, `os`, `subprocess`, `spark.read`, `.write` |
+| G2 Tests | the agent's pytest on small fixtures, in the sandbox |
+| G3 Schema | columns, types, nullability per the contract |
+| G4 Quality | not null, unique, ranges, referential integrity |
+| G5 Reconciliation | sums and counts match the source within the tolerance |
+| G6 Policy | `forbidden_columns` / input PII is absent from the output or masked |
+| G7, G8 | repeatability, regression (P1 only) |
+
+G1 is a second layer, not a substitute for the container. Sandbox: Docker with `--network none`, non-root, read-only inputs, CPU, memory and time limits, writes only to staging.
+
+### Evals
+
+The key metric is **false pass**: all gates pass but the result is wrong.
+
+- `evals/mutants`: 12 hand-written faulty pipelines, one defect each, no LLM. Each must be caught by its gate. They run in CI, and the target is 12 of 12.
+- `evals/cases`: 10 agent tasks, each with fixtures, a contract and a hidden reference result that the agent must never see. Compare with the reference ignoring row order.
+- Each report in `evals/reports/` records the model, git sha, dataset hash and cost limit. The model and the per-run cost limit are set in config. The project is not done without a saved report from a real model.
+
+### Known limitation
+
+An agent with shell access on the same machine can bypass the approval CLI. In the demo and evals the agent has MCP tools only. The README must say this.
