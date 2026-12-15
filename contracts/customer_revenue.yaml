@@ -1,0 +1,8 @@
+# contracts/customer_revenue.yaml
+inputs: [sales_orders, order_items, customers]
+columns:
+  - {name: customer_id, type: string, nullable: false, unique: true}
+  - {name: revenue_eur, type: "decimal(18,2)", nullable: false, min: 0}
+reconciliation:
+  - {output: "sum(revenue_eur)", source: "sum(order_items.net_value_eur)", tolerance: 0.01}
+forbidden_columns: [email, phone]
