@@ -15,7 +15,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 
 SIMPLE_TYPES = ("string", "int", "bigint", "double", "boolean", "date", "timestamp")
 _DECIMAL_RE = re.compile(r"^decimal\((\d+),(\d+)\)$")
-_IDENT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+IDENTIFIER_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _REF_RE = re.compile(r"^([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)$")
 _OUTPUT_EXPR_RE = re.compile(r"^(sum|count)\((\*|[a-z][a-z0-9_]*)\)$")
 _SOURCE_EXPR_RE = re.compile(r"^(sum|count)\(([a-z][a-z0-9_]*)\.(\*|[a-z][a-z0-9_]*)\)$")
@@ -37,12 +37,12 @@ def _check_type(value: str) -> str:
 
 
 def _check_ident(value: str) -> str:
-    if not _IDENT_RE.match(value):
+    if not IDENTIFIER_RE.match(value):
         raise ValueError(f"{value!r} must be snake_case: lowercase letters, digits and _")
     return value
 
 
-def _is_numeric(type_: str) -> bool:
+def is_numeric(type_: str) -> bool:
     return type_ in ("int", "bigint", "double") or type_.startswith("decimal(")
 
 
@@ -138,7 +138,7 @@ class ContractColumn(_Strict):
     @model_validator(mode="after")
     def _check(self) -> Self:
         bounded = self.min is not None or self.max is not None
-        if bounded and not _is_numeric(self.type):
+        if bounded and not is_numeric(self.type):
             raise ValueError(f"min/max need a numeric type, not {self.type}")
         if self.min is not None and self.max is not None and self.min > self.max:
             raise ValueError(f"min ({self.min}) is greater than max ({self.max})")
@@ -173,6 +173,14 @@ class Reconciliation(_Strict):
         return self
 
     @property
+    def output_is_sum(self) -> bool:
+        return self.output.startswith("sum(")
+
+    @property
+    def source_is_sum(self) -> bool:
+        return self.source.startswith("sum(")
+
+    @property
     def output_column(self) -> str | None:
         col = _OUTPUT_EXPR_RE.match(self.output).group(2)  # type: ignore[union-attr]
         return None if col == "*" else col
@@ -201,7 +209,8 @@ class Contract(_Strict):
             dups = _duplicates(names)
             if dups:
                 problems.append(f"duplicate {label}: {', '.join(dups)}")
-        names = {c.name for c in self.columns}
+        types = {c.name: c.type for c in self.columns}
+        names = set(types)
         clash = sorted(names & set(self.forbidden_columns))
         if clash:
             problems.append(f"forbidden_columns are also output columns: {', '.join(clash)}")
@@ -211,6 +220,11 @@ class Contract(_Strict):
         for r in self.reconciliation:
             if r.output_column and r.output_column not in names:
                 problems.append(f"reconciliation output {r.output!r}: no such output column")
+            elif r.output_is_sum and r.output_column and not is_numeric(types[r.output_column]):
+                problems.append(
+                    f"reconciliation output {r.output!r}: sum needs a numeric column, "
+                    f"{r.output_column} is {types[r.output_column]}"
+                )
             if r.source_ref[0] not in self.inputs:
                 problems.append(f"reconciliation source {r.source!r}: not one of inputs")
         if problems:

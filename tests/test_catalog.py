@@ -315,3 +315,48 @@ def test_invalid_catalog(tmp_path: Path, text: str, field: str, reason: str) -> 
 def test_default_paths_point_into_repo() -> None:
     assert CATALOG_PATH.is_file()
     assert CONTRACTS_DIR.is_dir()
+
+
+# --- review fixes --------------------------------------------------------------------
+
+
+def test_non_utf8_file(tmp_path: Path) -> None:
+    path = tmp_path / "bad_contract.yaml"
+    path.write_bytes(b"inputs: [\xe9]\n")
+    (issue,) = _error(path).issues
+    assert "file is not valid UTF-8" in issue.reason
+
+
+@pytest.mark.parametrize("text", ["? [a, b]\n: 1\n", "{[x]: 1}\n"])
+def test_unhashable_key_reports_position(tmp_path: Path, text: str) -> None:
+    (issue,) = _error(_write(tmp_path, text)).issues
+    assert "YAML syntax error at line 1" in issue.reason
+    assert "found unhashable key" in issue.reason
+
+
+def test_sum_over_non_numeric_output_column(tmp_path: Path) -> None:
+    text = VALID_CONTRACT.replace('"sum(total_eur)"', '"sum(order_id)"')
+    err = _error(_write(tmp_path, text))
+    assert "sum needs a numeric column, order_id is string" in str(err)
+
+
+def test_sum_over_non_numeric_source_column(tmp_path: Path, catalog: Catalog) -> None:
+    path = _write(tmp_path, VALID_CONTRACT.replace("net_value_eur", "product_id"))
+    load_contract(path)  # the source column is only known to the catalog
+    (issue,) = _error(path, catalog).issues
+    assert issue.field == "reconciliation[0].source"
+    assert "order_items.product_id is string" in issue.reason
+
+
+def test_contract_file_name_must_be_snake_case(tmp_path: Path) -> None:
+    (issue,) = _error(_write(tmp_path, VALID_CONTRACT, "monthly-revenue.yaml")).issues
+    assert issue.field == ""
+    assert "file name must be snake_case" in issue.reason
+
+
+def test_yml_contract_is_not_silently_skipped(tmp_path: Path) -> None:
+    _write(tmp_path, VALID_CONTRACT, "good.yaml")
+    assert set(load_contracts(tmp_path)) == {"good"}
+    _write(tmp_path, VALID_CONTRACT, "other.yml")
+    with pytest.raises(CatalogError, match=r"\.yaml extension"):
+        load_contracts(tmp_path)
