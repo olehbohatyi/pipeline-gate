@@ -6,24 +6,27 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `docs/PRD.md` is the source of truth. If code and the PRD disagree, follow the PRD or flag it. Record design decisions in `docs/DECISIONS.md`.
 
-The repo is at the very start: only the PRD and a stub README exist. Work follows the backlog in the PRD (PG-01 … PG-15), in dependency order. PG-01 (bootstrap: uv, ruff, pytest, CI) comes first, and PG-02 (Docker image with Java 17 and PySpark) right after it.
+Work follows the backlog in the PRD (PG-01 … PG-15), in dependency order. PG-01 (bootstrap: uv, ruff, pytest, CI) comes first, and PG-02 (Docker image with Java 17 and PySpark) right after it.
 
 ## Commands
 
-The tooling is uv + ruff + pytest. These commands work once PG-01 has added `pyproject.toml`; update this section if the setup differs.
+Tooling: uv (Python 3.14, `uv_build` backend, src layout), ruff, pytest. CI (`.github/workflows/ci.yml`) runs exactly these on every PR and on `main`:
 
 ```bash
-uv sync                                  # install deps
-uv run ruff check . && uv run ruff format --check .
+uv sync --locked                         # install deps from uv.lock
+uv run ruff check .                      # lint
+uv run ruff format --check .             # format check (drop --check to fix)
 uv run pytest                            # all tests
-uv run pytest tests/path/test_x.py::test_name   # single test
+uv run pytest tests/test_smoke.py::test_package_imports   # single test
 ```
+
+Add dependencies with `uv add <pkg>` (dev-only: `uv add --dev <pkg>`) and commit `uv.lock`.
 
 Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
 
 ## Rules
 
-- One issue means one branch and one PR. Tests go in the same PR as the code.
+- One issue means one branch and one PR. Tests go in the same PR as the code. The backlog lives in the Linear project pipeline-gate (team OLE). Use the issue's branch name (e.g. `olehbohatyi/ole-89-pg-01-bootstrap`), reference the issue in the PR, and merge to `main` only after review.
 - No features outside the PRD scope. Non-goals: web UI, orchestrator, streaming, data mesh, real ERP connector, multi-user. If scope grows, cut P1 first and do not add gates.
 - Use the official `mcp` SDK **2.x** with the `MCPServer` class. Do not use the v1 API (e.g. `FastMCP` from `mcp.server.fastmcp`).
 - **Never write to stdout in the stdio MCP server**: stdout carries the protocol. Log to stderr.
