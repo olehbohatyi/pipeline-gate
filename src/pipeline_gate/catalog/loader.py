@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from pipeline_gate.catalog.models import Catalog, Contract
+from pipeline_gate.catalog.models import IDENTIFIER_RE, Catalog, Contract, is_numeric
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CATALOG_PATH = REPO_ROOT / "catalog" / "datasets.yaml"
@@ -48,7 +48,13 @@ def _construct_mapping(loader: yaml.SafeLoader, node: yaml.MappingNode) -> dict[
     seen: set[Hashable] = set()
     for key_node, _ in node.value:
         key = loader.construct_object(key_node)
-        if key in seen:
+        try:
+            duplicate = key in seen
+        except TypeError:  # a list or mapping used as a key
+            raise yaml.constructor.ConstructorError(
+                None, None, "found unhashable key", key_node.start_mark
+            ) from None
+        if duplicate:
             raise yaml.constructor.ConstructorError(
                 None, None, f"duplicate key {key!r}", key_node.start_mark
             )
@@ -64,6 +70,10 @@ def _read_yaml(path: Path) -> dict[str, Any]:
         text = path.read_text(encoding="utf-8")
     except OSError as e:
         raise CatalogError(path, [Issue("", f"cannot read file: {e.strerror or e}")]) from e
+    except UnicodeDecodeError as e:
+        raise CatalogError(
+            path, [Issue("", f"file is not valid UTF-8 (byte offset {e.start})")]
+        ) from e
     try:
         data = yaml.load(text, Loader=_UniqueKeyLoader)  # SafeLoader subclass: no arbitrary objects
     except yaml.YAMLError as e:
@@ -110,6 +120,11 @@ def load_contract(path: Path, catalog: Catalog | None = None) -> Contract:
 
     With a catalog, also check that inputs and every ``<input>.<column>`` reference exist.
     """
+    if not IDENTIFIER_RE.match(path.stem):
+        raise CatalogError(
+            path,
+            [Issue("", f"file name must be snake_case, e.g. order_totals.yaml; got {path.name!r}")],
+        )
     data = _read_yaml(path)
     if "name" in data:
         raise CatalogError(path, [Issue("name", "unknown field; the file name is the name")])
@@ -124,7 +139,13 @@ def load_contract(path: Path, catalog: Catalog | None = None) -> Contract:
 def load_contracts(
     directory: Path = CONTRACTS_DIR, catalog: Catalog | None = None
 ) -> dict[str, Contract]:
-    """Load every ``*.yaml`` contract in a directory, keyed by name."""
+    """Load every ``*.yaml`` contract in a directory, keyed by name.
+
+    A ``*.yml`` file is an error rather than silently skipped.
+    """
+    stray = sorted(directory.glob("*.yml"))
+    if stray:
+        raise CatalogError(stray[0], [Issue("", "contracts must use the .yaml extension")])
     return {p.stem: load_contract(p, catalog) for p in sorted(directory.glob("*.yaml"))}
 
 
@@ -136,15 +157,22 @@ def _check_against_catalog(contract: Contract, catalog: Catalog) -> list[Issue]:
                 Issue(f"inputs[{i}]", f"unknown dataset {name!r}; known: {', '.join(catalog.ids)}")
             )
 
-    def check_ref(field: str, dataset_id: str, column: str | None) -> None:
+    def check_ref(field: str, dataset_id: str, column: str | None, numeric: bool = False) -> None:
         ds = catalog.get(dataset_id)
-        if ds is not None and column is not None and ds.column(column) is None:
+        if ds is None or column is None:
+            return
+        col = ds.column(column)
+        if col is None:
             issues.append(Issue(field, f"dataset {dataset_id!r} has no column {column!r}"))
+        elif numeric and not is_numeric(col.type):
+            issues.append(
+                Issue(field, f"sum needs a numeric column; {dataset_id}.{column} is {col.type}")
+            )
 
     for i, col in enumerate(contract.columns):
         if col.references:
             ds_id, ref_col = col.references.split(".")
             check_ref(f"columns[{i}].references", ds_id, ref_col)
     for i, rec in enumerate(contract.reconciliation):
-        check_ref(f"reconciliation[{i}].source", *rec.source_ref)
+        check_ref(f"reconciliation[{i}].source", *rec.source_ref, numeric=rec.source_is_sum)
     return issues
