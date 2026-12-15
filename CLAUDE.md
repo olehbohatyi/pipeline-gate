@@ -22,7 +22,7 @@ uv run pytest tests/test_smoke.py::test_package_imports   # single test
 
 Add dependencies with `uv add <pkg>` (dev-only: `uv add --dev <pkg>`) and commit `uv.lock`.
 
-Spark tests carry the `spark` marker and need **Java 17** (Spark 4.1 does not start on much newer JDKs). Locally, point `JAVA_HOME` at a JDK 17 before `uv run pytest`, or skip them:
+Spark tests carry the `spark` marker and need **Java 17** (Spark 4.1 does not start on much newer JDKs). When `JAVA_HOME` (or `java` on PATH) is not Java 17, they skip with a reason, so plain `uv run pytest` works anywhere. `PIPELINE_GATE_REQUIRE_SPARK=1` turns that skip into a failure; CI and the Spark image set it.
 
 ```bash
 uv run pytest -m "not spark"             # fast path, no JVM
