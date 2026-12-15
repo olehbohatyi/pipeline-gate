@@ -37,6 +37,11 @@ RUN uv sync --locked --no-install-project
 
 COPY src ./src
 COPY tests ./tests
+# Catalog, contracts and synthetic data are resolved from REPO_ROOT (/app).
+COPY catalog ./catalog
+COPY contracts ./contracts
+COPY data ./data
+COPY scripts ./scripts
 RUN uv sync --locked \
     && java -version
 
