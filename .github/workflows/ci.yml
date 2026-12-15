@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
@@ -17,3 +21,11 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+
+  spark-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t pipeline-gate-spark .
+      - name: Run tests in the container (no network)
+        run: docker run --rm --network none pipeline-gate-spark
