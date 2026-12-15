@@ -1,0 +1,67 @@
+import os
+import re
+import shutil
+import subprocess
+from collections.abc import Iterator
+from functools import cache
+from pathlib import Path
+
+import pytest
+from pyspark.sql import SparkSession
+
+SPARK_JAVA_MAJOR = 17
+# Set where Spark tests must run (CI, the Spark image): a missing Java 17 then fails
+# the run instead of skipping it.
+REQUIRE_SPARK_ENV = "PIPELINE_GATE_REQUIRE_SPARK"
+
+
+@cache
+def java_major() -> int | None:
+    """Major version of the JVM Spark would start (JAVA_HOME first, then PATH)."""
+    java_home = os.environ.get("JAVA_HOME")
+    java = str(Path(java_home, "bin", "java")) if java_home else shutil.which("java")
+    if not java:
+        return None
+    try:
+        out = subprocess.run(
+            [java, "-version"], capture_output=True, text=True, timeout=30, check=False
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return None
+    match = re.search(r'version "(\d+)(?:\.(\d+))?', out.stderr + out.stdout)
+    if not match:
+        return None
+    major = int(match.group(1))
+    return int(match.group(2)) if major == 1 and match.group(2) else major
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    spark_items = [item for item in items if item.get_closest_marker("spark")]
+    if not spark_items:
+        return
+    major = java_major()
+    if major == SPARK_JAVA_MAJOR:
+        return
+    found = f"Java {major}" if major else "no Java"
+    reason = f"Spark tests need Java {SPARK_JAVA_MAJOR}, found {found} (set JAVA_HOME)"
+    if os.environ.get(REQUIRE_SPARK_ENV) == "1":
+        raise pytest.UsageError(f"{reason}; {REQUIRE_SPARK_ENV}=1 forbids skipping them")
+    for item in spark_items:
+        item.add_marker(pytest.mark.skip(reason=reason))
+
+
+@pytest.fixture(scope="session")
+def spark() -> Iterator[SparkSession]:
+    """A small local SparkSession that needs no network: loopback only, no UI."""
+    session = (
+        SparkSession.builder.master("local[1]")
+        .appName("pipeline-gate-tests")
+        .config("spark.driver.host", "127.0.0.1")
+        .config("spark.driver.bindAddress", "127.0.0.1")
+        .config("spark.ui.enabled", "false")
+        .config("spark.sql.shuffle.partitions", "1")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    yield session
+    session.stop()

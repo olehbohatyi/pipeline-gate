@@ -22,6 +22,21 @@ uv run pytest tests/test_smoke.py::test_package_imports   # single test
 
 Add dependencies with `uv add <pkg>` (dev-only: `uv add --dev <pkg>`) and commit `uv.lock`.
 
+Spark tests carry the `spark` marker and need **Java 17** (Spark 4.1 does not start on much newer JDKs). When `JAVA_HOME` (or `java` on PATH) is not Java 17, they skip with a reason, so plain `uv run pytest` works anywhere. `PIPELINE_GATE_REQUIRE_SPARK=1` turns that skip into a failure; CI and the Spark image set it.
+
+```bash
+uv run pytest -m "not spark"             # fast path, no JVM
+uv run pytest -m spark                   # Spark tests only (Java 17 required)
+```
+
+The Spark image (`Dockerfile`: Python 3.14, Temurin JRE 17, deps from `uv.lock`, non-root user) is the base for the sandbox. CI builds it and runs the whole test suite inside with no network:
+
+```bash
+docker build -t pipeline-gate-spark .
+docker run --rm --network none pipeline-gate-spark                          # all tests
+docker run --rm --network none pipeline-gate-spark pytest -p no:cacheprovider -m spark
+```
+
 Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
 
 ## Rules
