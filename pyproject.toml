@@ -4,7 +4,10 @@ version = "0.1.0"
 description = "MCP server through which an AI agent builds PySpark pipelines, published only after automated gates and human approval."
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+]
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]

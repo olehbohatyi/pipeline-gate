@@ -1,0 +1,40 @@
+# Dataset catalog: what the agent can read. Paths are relative to the repository root.
+# Types use Spark SQL names (see docs/DECISIONS.md). pii: true columns are masked in
+# describe_dataset and must not reach outputs unmasked (gate G6).
+datasets:
+  - id: customers
+    description: Customer master data, one row per customer.
+    format: csv
+    path: data/synthetic/customers.csv
+    columns:
+      - {name: customer_id, type: string, nullable: false, description: "Key, e.g. C0001"}
+      - {name: customer_name, type: string, nullable: false}
+      - {name: email, type: string, nullable: false, pii: true}
+      - {name: phone, type: string, nullable: false, pii: true}
+      - {name: country, type: string, nullable: false, description: "ISO 3166-1 alpha-2"}
+      - {name: segment, type: string, nullable: false, description: "retail, wholesale or online"}
+      - {name: created_date, type: date, nullable: false}
+
+  - id: sales_orders
+    description: Sales order headers, one row per order.
+    format: csv
+    path: data/synthetic/sales_orders.csv
+    columns:
+      - {name: order_id, type: string, nullable: false, description: "Key, e.g. SO00001"}
+      - {name: customer_id, type: string, nullable: false, description: "References customers.customer_id"}
+      - {name: order_date, type: date, nullable: false}
+      - {name: status, type: string, nullable: false, description: "open, shipped or invoiced"}
+      - {name: sales_channel, type: string, nullable: false, description: "web, edi or sales_rep"}
+
+  - id: order_items
+    description: Sales order lines, one row per order line. JSON Lines.
+    format: json
+    path: data/synthetic/order_items.json
+    columns:
+      - {name: order_id, type: string, nullable: false, description: "References sales_orders.order_id"}
+      - {name: line_no, type: int, nullable: false, description: "Key together with order_id"}
+      - {name: product_id, type: string, nullable: false}
+      - {name: quantity, type: int, nullable: false}
+      - {name: unit_price_eur, type: "decimal(18,2)", nullable: false, description: "Stored as a decimal string"}
+      - {name: discount_pct, type: int, nullable: false}
+      - {name: net_value_eur, type: "decimal(18,2)", nullable: false, description: "quantity * unit_price_eur after discount; stored as a decimal string"}
