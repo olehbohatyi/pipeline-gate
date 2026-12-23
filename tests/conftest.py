@@ -9,10 +9,13 @@ from pathlib import Path
 import pytest
 from pyspark.sql import SparkSession
 
+from pipeline_gate.sandbox import IMAGE
+
 SPARK_JAVA_MAJOR = 17
 # Set where Spark tests must run (CI, the Spark image): a missing Java 17 then fails
 # the run instead of skipping it.
 REQUIRE_SPARK_ENV = "PIPELINE_GATE_REQUIRE_SPARK"
+REQUIRE_SANDBOX_ENV = "PIPELINE_GATE_REQUIRE_SANDBOX"
 
 
 @cache
@@ -35,8 +38,34 @@ def java_major() -> int | None:
     return int(match.group(2)) if major == 1 and match.group(2) else major
 
 
+def sandbox_problem() -> str | None:
+    """Why sandbox tests cannot run here, or None."""
+    try:
+        done = subprocess.run(
+            ["docker", "image", "inspect", IMAGE], capture_output=True, timeout=30, check=False
+        )
+    except OSError, subprocess.TimeoutExpired:
+        return "Docker is not available"
+    if done.returncode:
+        return f"Docker is not running or has no image {IMAGE}"
+    return None
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    spark_items = [item for item in items if item.get_closest_marker("spark")]
+    _check_sandbox([item for item in items if item.get_closest_marker("sandbox")])
+    _check_spark([item for item in items if item.get_closest_marker("spark")])
+
+
+def _check_sandbox(sandbox_items: list[pytest.Item]) -> None:
+    if not sandbox_items or not (reason := sandbox_problem()):
+        return
+    if os.environ.get(REQUIRE_SANDBOX_ENV) == "1":
+        raise pytest.UsageError(f"{reason}; {REQUIRE_SANDBOX_ENV}=1 forbids skipping sandbox tests")
+    for item in sandbox_items:
+        item.add_marker(pytest.mark.skip(reason=reason))
+
+
+def _check_spark(spark_items: list[pytest.Item]) -> None:
     if not spark_items:
         return
     major = java_major()

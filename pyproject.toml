@@ -33,6 +33,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
+    "sandbox: needs Docker and the pipeline-gate-sandbox image (deselect with -m 'not sandbox')",
     "spark: needs a local SparkSession and Java 17 (deselect with -m 'not spark')",
 ]
 

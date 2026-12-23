@@ -12,6 +12,21 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-23: Sandbox runner (OLE-93)
+
+**Context:** the PRD fixes the main sandbox rules (no network, non-root, read-only inputs, limits, writes only to staging), but not how code gets in, how output gets out or what is trusted.
+**Decision:**
+- `run_transform(code, inputs, root, staging)` starts one container per run through the `docker` CLI. It returns `ok`, `failed`, `timeout` or `out_of_memory`. `SandboxError` means the sandbox itself failed, never the agent's code.
+- The image is a separate `Dockerfile` target with dependencies only, so agent code cannot find tests, contracts or datasets that are not its inputs. The entrypoint is mounted from the source tree, so the image changes only with `uv.lock` or `Dockerfile`.
+- Beyond the PRD rules: read-only root, no capabilities, `no-new-privileges`, a process limit, no host environment. `/tmp` is a size-limited tmpfs that disappears with the container.
+- The container runs as the caller's user id, so the host owns the output on Linux too. The runner refuses to run as root.
+- Agent code shares a process with the entrypoint, so its exit code and log prove nothing about the data. The runner rejects output with links or special files, because reading a link would open a host file. Gates must check the Parquet itself.
+- Staging is emptied unless the run succeeds. The log keeps the last 64 KiB.
+- Inputs are read with the catalog schema in `FAILFAST` mode, and CSV headers must match it. Spark parses the decimal strings in JSON correctly with an explicit schema, which closes the question left by OLE-91.
+- Default limits: 180 s, 2 CPUs, 2 GB of memory, 512 processes, 1 GiB per file.
+
+**Consequences:** each run pays for a Spark start. The log may contain input data, including PII, so PG-07 must not pass it to the agent as is. Total staging size is not limited, only the size of each file.
+
 ## 2026-12-23: MCP server and read tools (OLE-92)
 
 **Context:** the PRD lists the read tools and the `{code, message, hint}` error shape, but not how sample values are marked, how files are read or how SDK errors fit that shape.
