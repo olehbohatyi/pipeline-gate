@@ -13,6 +13,8 @@ class ErrorCode(StrEnum):
     UNKNOWN_TOOL = "unknown_tool"
     UNKNOWN_DATASET = "unknown_dataset"
     UNKNOWN_CONTRACT = "unknown_contract"
+    UNKNOWN_RUN = "unknown_run"
+    ATTEMPTS_EXHAUSTED = "attempts_exhausted"
     INVALID_CATALOG = "invalid_catalog"
     DATA_UNREADABLE = "data_unreadable"
     INTERNAL_ERROR = "internal_error"

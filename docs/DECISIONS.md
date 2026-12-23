@@ -12,6 +12,20 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-23: Runs, attempts and gate G1 (OLE-94)
+
+**Context:** the PRD gives `save_pipeline` a name, code and tests, at most 5 attempts per run and an append-only audit log. It does not say how a pipeline finds its contract, what an attempt is, what happens after the fifth, or what G1 allows.
+**Decision:**
+- A pipeline's name is the name of its contract.
+- A run is the work on one pipeline, and every save is an attempt. Saving the same name again continues the open run. Gate results belong to an attempt, so a new version starts with no gate passed.
+- After 5 attempts the server refuses to save that pipeline until it is restarted. Otherwise the agent could reset the limit by opening a new run. An unfinished run survives a restart.
+- State is one SQLite file in `.state/` (or `SPARK_GATE_MCP_STATE_DIR`). Code and tests are stored in it, not as files, so the agent's input never becomes a path.
+- Every tool call is audited, reads included. If the record cannot be written, the call fails. Triggers refuse updates and deletes. The name of an unknown tool is not stored, because it is free text from the agent.
+- G1 checks the code and the tests: an allowlist of modules, and a list of names and attributes that are refused wherever they appear, called or not. Attributes that start with `_` are refused too. Only UTF-8 files are accepted, so Python runs the text that was checked.
+- From ruff, G1 takes only errors (`E9`, `F`) and ignores `noqa` and project settings. An attempt must not be lost to style. ruff is now a runtime dependency.
+
+**Consequences:** a column named like a refused attribute needs `F.col("read")`. Strings are not analysed: neither SQL in `F.expr` nor conditions that pytest evaluates, such as `skipif("...")`. The sandbox contains those. Someone with access to the file can still edit the log: triggers stop mistakes, not the owner of the machine.
+
 ## 2026-12-23: Renamed to spark-gate-mcp
 
 **Context:** the old name, `pipeline-gate`, did not say that this is an MCP server for Spark.

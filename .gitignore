@@ -8,6 +8,9 @@ build/
 *.egg-info/
 .DS_Store
 
+# Run state and audit log
+.state/
+
 # Secrets
 .env
 .env.*

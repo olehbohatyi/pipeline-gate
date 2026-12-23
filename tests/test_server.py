@@ -16,8 +16,10 @@ from mcp_types import CallToolResult
 from spark_gate_mcp.catalog import REPO_ROOT
 from spark_gate_mcp.catalog.sample import MAX_VALUE_CHARS, PII_MASK
 from spark_gate_mcp.server import build_server
+from spark_gate_mcp.server.app import STATE_DIR_ENV
 
-READ_TOOLS = {"list_datasets", "describe_dataset", "get_contract"}
+READ_TOOLS = {"list_datasets", "describe_dataset", "get_contract", "get_run"}
+WRITE_TOOLS = {"save_pipeline", "validate_pipeline"}
 
 
 def with_client[T](target: Any, use: Callable[[Client], Awaitable[T]]) -> T:
@@ -61,10 +63,12 @@ def root(tmp_path: Path) -> Path:
 # --- tool list -----------------------------------------------------------------------
 
 
-def test_only_read_tools_are_exposed() -> None:
+def test_exposed_tools() -> None:
     tools = with_client(build_server(), lambda c: c.list_tools()).tools
-    assert {t.name for t in tools} == READ_TOOLS
-    assert all(t.description and t.annotations.read_only_hint for t in tools)
+    # In particular, there is no tool to approve a run.
+    assert {t.name for t in tools} == READ_TOOLS | WRITE_TOOLS
+    assert {t.name for t in tools if t.annotations.read_only_hint} == READ_TOOLS
+    assert all(t.description for t in tools)
 
 
 # --- list_datasets -------------------------------------------------------------------
@@ -219,9 +223,12 @@ def test_unrecognized_sdk_error_is_internal(monkeypatch: pytest.MonkeyPatch) -> 
 # --- stdio ---------------------------------------------------------------------------
 
 
-def test_stdio_server_answers(tmp_path: Path) -> None:
+def test_stdio_server_answers(tmp_path: Path, state_dir: Path) -> None:
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "spark_gate_mcp.server"], cwd=tmp_path
+        command=sys.executable,
+        args=["-m", "spark_gate_mcp.server"],
+        cwd=tmp_path,
+        env={STATE_DIR_ENV: str(state_dir)},
     )
     result = with_client(params, lambda c: c.call_tool("list_datasets", {}))
     assert len(result.structured_content["datasets"]) == 3

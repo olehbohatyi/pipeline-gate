@@ -15,6 +15,7 @@ SPARK_JAVA_MAJOR = 17
 # Set where Spark tests must run (CI, the Spark image): a missing Java 17 then fails
 # the run instead of skipping it.
 REQUIRE_SPARK_ENV = "SPARK_GATE_MCP_REQUIRE_SPARK"
+STATE_DIR_ENV = "SPARK_GATE_MCP_STATE_DIR"
 REQUIRE_SANDBOX_ENV = "SPARK_GATE_MCP_REQUIRE_SANDBOX"
 
 
@@ -77,6 +78,14 @@ def _check_spark(spark_items: list[pytest.Item]) -> None:
         raise pytest.UsageError(f"{reason}; {REQUIRE_SPARK_ENV}=1 forbids skipping them")
     for item in spark_items:
         item.add_marker(pytest.mark.skip(reason=reason))
+
+
+@pytest.fixture(autouse=True)
+def state_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Keep run state out of the project folder. Each test starts with none."""
+    path = tmp_path_factory.mktemp("state")
+    monkeypatch.setenv(STATE_DIR_ENV, str(path))
+    return path
 
 
 @pytest.fixture(scope="session")
