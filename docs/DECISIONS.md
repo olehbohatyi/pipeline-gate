@@ -12,6 +12,19 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-23: MCP server and read tools (OLE-92)
+
+**Context:** the PRD lists the read tools and the `{code, message, hint}` error shape, but not how sample values are marked, how files are read or how SDK errors fit that shape.
+**Decision:**
+- The server starts with `python -m pipeline_gate.server`. `.mcp.json` registers it for Claude Code.
+- Every failure is a tool result with `isError` and a JSON `{code, message, hint}`, including bad arguments, unknown tools and crashes. `GateServer.call_tool` does this, because the SDK would otherwise prefix the text. Crash details go only to the log (stderr).
+- The explicit markup for data is JSON structure: rows sit in `sample.rows` next to `sample.notice`, which says they are untrusted. Each value is a string of at most 80 characters, with non-printable characters replaced, so it cannot fake structure around itself.
+- PII is replaced by `***` as a whole. Only columns declared in the catalog are returned. Errors about data files never quote their content.
+- Samples are read with the standard library, not Spark, so the read tools need no JVM. Catalog, contracts and data are read on every call.
+- `cryptography`, which `mcp` pulls in, is held below 49 on Intel Macs only: later versions have no wheel there.
+
+**Consequences:** masking depends on `pii: true` in the catalog, so PII in an unflagged column is shown. Sample values are text as stored, not typed values.
+
 ## 2026-12-23: Evals call the local `claude` CLI (OLE-99)
 
 **Context:** the eval runner needs a model; the PRD named the Anthropic SDK, which needs an API key.

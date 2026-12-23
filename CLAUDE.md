@@ -37,6 +37,12 @@ docker run --rm --network none pipeline-gate-spark                          # al
 docker run --rm --network none pipeline-gate-spark pytest -p no:cacheprovider -m spark
 ```
 
+The MCP server runs over stdio. `.mcp.json` registers it for Claude Code:
+
+```bash
+uv run python -m pipeline_gate.server
+```
+
 Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
 
 ## Rules

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pipeline-gate": {
+      "command": "uv",
+      "args": ["run", "--locked", "python", "-m", "pipeline_gate.server"]
+    }
+  }
+}
