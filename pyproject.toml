@@ -3,6 +3,7 @@ name = "spark-gate-mcp"
 version = "0.1.0"
 description = "MCP server through which an AI agent builds PySpark pipelines, published only after automated gates and human approval."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
     "mcp>=2,<3",
