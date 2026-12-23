@@ -5,6 +5,7 @@ description = "MCP server through which an AI agent builds PySpark pipelines, pu
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "mcp>=2,<3",
     "pydantic>=2.14.4",
     "pyspark>=4.1,<4.2",
     "pyyaml>=6.0.5",
@@ -16,6 +17,10 @@ build-backend = "uv_build"
 
 [tool.uv]
 required-version = ">=0.12,<0.13"
+constraint-dependencies = [
+    # From mcp. Later versions have no wheel for Intel Macs and would compile from source.
+    "cryptography<49; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
 
 [tool.ruff]
 line-length = 100
