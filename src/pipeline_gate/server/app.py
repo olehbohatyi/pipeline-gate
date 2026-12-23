@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field, ValidationError
 
@@ -64,6 +64,12 @@ class GateServer(MCPServer):
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Any = None) -> Any:
         try:
+            if name not in {tool.name for tool in await self.list_tools()}:
+                raise GateError(
+                    ErrorCode.UNKNOWN_TOOL,
+                    "There is no such tool.",
+                    "Use one of the tools the server lists.",
+                )
             return await super().call_tool(name, arguments, context)
         except ToolError as exc:
             body = _error_body(exc)
@@ -76,7 +82,9 @@ class GateServer(MCPServer):
 
 
 def _error_body(exc: ToolError) -> ErrorBody:
-    cause = exc.__cause__
+    if isinstance(exc, GateError):
+        return exc.body
+    cause = exc.__cause__  # the SDK wraps whatever the tool raised
     if isinstance(cause, GateError):
         return cause.body
     if isinstance(cause, ValidationError):
@@ -88,16 +96,10 @@ def _error_body(exc: ToolError) -> ErrorBody:
             message=problems,
             hint="Fix the arguments to match the tool's input schema.",
         )
-    if isinstance(exc, UnexpectedToolError) or cause is not None:
-        return ErrorBody(
-            code=ErrorCode.INTERNAL_ERROR,
-            message="The server failed to handle the call.",
-            hint="This is not caused by your input. Tell the user to check the server log.",
-        )
     return ErrorBody(
-        code=ErrorCode.UNKNOWN_TOOL,
-        message="There is no such tool.",
-        hint="Use one of the tools the server lists.",
+        code=ErrorCode.INTERNAL_ERROR,
+        message="The server failed to handle the call.",
+        hint="This is not caused by your input. Tell the user to check the server log.",
     )
 
 

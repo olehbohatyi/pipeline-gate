@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -8,6 +9,8 @@ from typing import Any
 import anyio
 import pytest
 from mcp import Client, StdioServerParameters
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult
 
 from pipeline_gate.catalog import REPO_ROOT
@@ -203,6 +206,16 @@ def test_crash_does_not_leak_details(monkeypatch: pytest.MonkeyPatch) -> None:
     assert "SECRET" not in str(body)
 
 
+def test_unrecognized_sdk_error_is_internal(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fail(*_: Any) -> None:
+        raise ToolError("SECRET")
+
+    monkeypatch.setattr(MCPServer, "call_tool", fail)
+    body = error(REPO_ROOT, "list_datasets")
+    assert body["code"] == "internal_error"
+    assert "SECRET" not in str(body)
+
+
 # --- stdio ---------------------------------------------------------------------------
 
 
@@ -212,3 +225,39 @@ def test_stdio_server_answers(tmp_path: Path) -> None:
     )
     result = with_client(params, lambda c: c.call_tool("list_datasets", {}))
     assert len(result.structured_content["datasets"]) == 3
+
+
+def test_stdout_carries_only_protocol_messages() -> None:
+    def request(id_: int, method: str, params: dict[str, Any]) -> dict[str, Any]:
+        return {"jsonrpc": "2.0", "id": id_, "method": method, "params": params}
+
+    hello = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "0"},
+    }
+    requests = [
+        request(1, "initialize", hello),
+        request(2, "tools/call", {"name": "list_datasets", "arguments": {}}),
+        # A failing call is logged, and the log must not reach stdout.
+        request(3, "tools/call", {"name": "get_contract", "arguments": {"name": "nope"}}),
+    ]
+    with subprocess.Popen(
+        [sys.executable, "-m", "pipeline_gate.server"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as server:
+        lines = []
+        for message in requests:
+            server.stdin.write(json.dumps(message) + "\n")
+            if message["id"] == 1:
+                ready = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+                server.stdin.write(json.dumps(ready) + "\n")
+            server.stdin.flush()
+            lines.append(server.stdout.readline())
+        rest, log = server.communicate(timeout=30)
+    assert [json.loads(line)["id"] for line in lines] == [1, 2, 3]
+    assert rest == ""
+    assert "unknown_contract" in log
