@@ -6,7 +6,7 @@ Dec 15, 2026 · @Oleh Bohatyi
 
 **pipeline-gate is a Python MCP server through which an AI agent builds PySpark pipelines. A pipeline can be published only after automated checks and human approval.**
 
-**Technologies:** Python, PySpark, MCP, Docker, pydantic, SQLite, pytest, ruff, uv, GitHub Actions, Anthropic SDK. All data is synthetic, in an ERP style.
+**Technologies:** Python, PySpark, MCP, Docker, pydantic, SQLite, pytest, ruff, uv, GitHub Actions, `claude` CLI. All data is synthetic, in an ERP style.
 
 ## Use case and scope
 
@@ -144,7 +144,7 @@ Results are compared with the reference ignoring row order. The agent never sees
 | Processing | PySpark 4.1.x, Java 17 |
 | Language | Python 3.14 |
 | MCP | Official `mcp` SDK 2.x, `MCPServer` class |
-| LLM for evals | Anthropic SDK, model set in config |
+| LLM for evals | Local `claude -p` CLI, model set in config; stubbed in CI |
 | Tooling | uv, ruff, pytest, pydantic, Docker, GitHub Actions |
 | State | SQLite |
 
@@ -199,5 +199,5 @@ Each item is one issue. The order follows the dependencies.
 
 **Open questions**
 
-- [ ] Is there an API key and a budget for model runs?
+- [x] Is there an API key and a budget for model runs? No API key: runs use the local `claude` CLI.
 - [ ] Is `pipeline-gate` the final repository name?
