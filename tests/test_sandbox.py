@@ -10,18 +10,18 @@ from pathlib import Path
 
 import pytest
 
-from pipeline_gate.catalog import REPO_ROOT, load_catalog
-from pipeline_gate.sandbox import (
+from spark_gate_mcp.catalog import REPO_ROOT, load_catalog
+from spark_gate_mcp.sandbox import (
     Limits,
     SandboxError,
     SandboxResult,
     SandboxStatus,
     run_transform,
 )
-from pipeline_gate.sandbox.runner import MAX_LOG_BYTES, _empty, _mount
+from spark_gate_mcp.sandbox.runner import MAX_LOG_BYTES, _empty, _mount
 
 CATALOG = load_catalog()
-ORDER_TOTALS = (REPO_ROOT / "src/pipeline_gate/examples/order_totals.py").read_text()
+ORDER_TOTALS = (REPO_ROOT / "src/spark_gate_mcp/examples/order_totals.py").read_text()
 
 
 def run(code: str, staging: Path, *inputs: str, root: Path = REPO_ROOT, **kw) -> SandboxResult:
@@ -46,7 +46,7 @@ def probe(code: str, staging: Path, *inputs: str, **kw) -> dict:
 def container_exists(monkeypatch: pytest.MonkeyPatch) -> Callable[[], bool]:
     """Tell whether this test's container is still there; other runs may have their own."""
     run_id = uuid.uuid4()
-    monkeypatch.setattr("pipeline_gate.sandbox.runner.uuid.uuid4", lambda: run_id)
+    monkeypatch.setattr("spark_gate_mcp.sandbox.runner.uuid.uuid4", lambda: run_id)
 
     def exists() -> bool:
         cmd = ["docker", "ps", "--all", "--quiet", "--filter", f"name={run_id.hex}"]
@@ -190,7 +190,7 @@ def test_project_files_and_host_environment_are_not_visible(
     found = probe(
         "import os, importlib.util\n"
         "found['env'] = 'HOST_SECRET' in os.environ\n"
-        "found['package'] = importlib.util.find_spec('pipeline_gate') is not None\n"
+        "found['package'] = importlib.util.find_spec('spark_gate_mcp') is not None\n"
         "found['app'] = sorted(os.listdir('/app'))\n"
         "found['caps'] = [l.split()[1] for l in open('/proc/self/status') if l[:6] == 'CapEff']\n",
         tmp_path / "staging",
@@ -303,7 +303,7 @@ def test_missing_image_is_a_sandbox_error(
     tmp_path: Path, container_exists: Callable[[], bool]
 ) -> None:
     with pytest.raises(SandboxError, match="could not start"):
-        run("", tmp_path / "staging", image="pipeline-gate-no-such-image")
+        run("", tmp_path / "staging", image="spark-gate-mcp-no-such-image")
     assert not container_exists()
 
 

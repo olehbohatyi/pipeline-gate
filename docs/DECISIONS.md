@@ -12,6 +12,12 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-23: Renamed to spark-gate-mcp
+
+**Context:** the old name, `pipeline-gate`, did not say that this is an MCP server for Spark.
+**Decision:** the project, repository and MCP server are `spark-gate-mcp`, the package is `spark_gate_mcp`, and environment variables start with `SPARK_GATE_MCP_`. The images are `spark-gate-mcp` (project and tests) and `spark-gate-mcp-sandbox`. "Pipeline" stays where it means a PySpark pipeline, as in `save_pipeline`. Entries below use the new names.
+**Consequences:** GitHub redirects the old repository URL. Images must be rebuilt under the new names.
+
 ## 2026-12-23: Sandbox runner (OLE-93)
 
 **Context:** the PRD fixes the main sandbox rules (no network, non-root, read-only inputs, limits, writes only to staging), but not how code gets in, how output gets out or what is trusted.
@@ -31,7 +37,7 @@ Template:
 
 **Context:** the PRD lists the read tools and the `{code, message, hint}` error shape, but not how sample values are marked, how files are read or how SDK errors fit that shape.
 **Decision:**
-- The server starts with `python -m pipeline_gate.server`. `.mcp.json` registers it for Claude Code.
+- The server starts with `python -m spark_gate_mcp.server`. `.mcp.json` registers it for Claude Code.
 - Every failure is a tool result with `isError` and a JSON `{code, message, hint}`, including bad arguments, unknown tools and crashes. `GateServer.call_tool` does this, because the SDK would otherwise prefix the text. Crash details go only to the log (stderr).
 - The explicit markup for data is JSON structure: rows sit in `sample.rows` next to `sample.notice`, which says they are untrusted. Each value is a string of at most 80 characters, with non-printable characters replaced, so it cannot fake structure around itself.
 - PII is replaced by `***` as a whole. Only columns declared in the catalog are returned. Errors about data files never quote their content.
@@ -49,7 +55,7 @@ Template:
 ## 2026-12-15: Spark image layout and example pipelines (OLE-90)
 
 **Context:** PG-02 needs a Docker image with Java 17 and PySpark 4.1.x on Python 3.14, which PG-05 will reuse for the sandbox, and one hand-written `transform()`.
-**Decision:** The image is `python:3.14-slim-trixie`, with the JRE copied from `eclipse-temurin:17-jre` and uv copied from `ghcr.io/astral-sh/uv` at the pinned uv version. Debian trixie no longer packages OpenJDK 17, and the Temurin copy keeps the image free of apt layers. Dependencies come from `uv.lock` at build time. The image runs as a non-root user (uid 10001), and the project files are root-owned, so the user cannot write them. Tests run with `--network none`. Spark tests use a `local[1]` session bound to 127.0.0.1 with the UI off. Hand-written example pipelines go in `src/pipeline_gate/examples/`, inside the package, so tests, the sandbox and evals can import them like any module. Agent pipelines will not live there: the server stores those per run. The three base images (`python`, `eclipse-temurin`, `uv`) are pinned as `tag@sha256:digest`. Bumping one is a deliberate change: update the tag and the digest together. Spark tests skip themselves when the host has no Java 17, so plain `uv run pytest` works on any machine. `PIPELINE_GATE_REQUIRE_SPARK=1` turns that skip into an error. CI and the image set it, so Spark tests cannot be skipped silently there.
+**Decision:** The image is `python:3.14-slim-trixie`, with the JRE copied from `eclipse-temurin:17-jre` and uv copied from `ghcr.io/astral-sh/uv` at the pinned uv version. Debian trixie no longer packages OpenJDK 17, and the Temurin copy keeps the image free of apt layers. Dependencies come from `uv.lock` at build time. The image runs as a non-root user (uid 10001), and the project files are root-owned, so the user cannot write them. Tests run with `--network none`. Spark tests use a `local[1]` session bound to 127.0.0.1 with the UI off. Hand-written example pipelines go in `src/spark_gate_mcp/examples/`, inside the package, so tests, the sandbox and evals can import them like any module. Agent pipelines will not live there: the server stores those per run. The three base images (`python`, `eclipse-temurin`, `uv`) are pinned as `tag@sha256:digest`. Bumping one is a deliberate change: update the tag and the digest together. Spark tests skip themselves when the host has no Java 17, so plain `uv run pytest` works on any machine. `SPARK_GATE_MCP_REQUIRE_SPARK=1` turns that skip into an error. CI and the image set it, so Spark tests cannot be skipped silently there.
 **Consequences:** Spark tests need Java 17 on the host. CI installs Temurin 17 for the `check` job, and a separate `spark-image` job builds the image and runs the tests in it. On a host without JDK 17 they are skipped with a reason.
 
 ## 2026-12-15: Catalog, contract format and synthetic data (OLE-91)

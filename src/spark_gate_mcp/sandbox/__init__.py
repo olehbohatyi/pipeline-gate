@@ -1,6 +1,6 @@
 """Run agent code in a locked-down container."""
 
-from pipeline_gate.sandbox.runner import (
+from spark_gate_mcp.sandbox.runner import (
     IMAGE,
     Limits,
     SandboxError,

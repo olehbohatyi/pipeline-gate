@@ -9,13 +9,13 @@ from pathlib import Path
 import pytest
 from pyspark.sql import SparkSession
 
-from pipeline_gate.sandbox import IMAGE
+from spark_gate_mcp.sandbox import IMAGE
 
 SPARK_JAVA_MAJOR = 17
 # Set where Spark tests must run (CI, the Spark image): a missing Java 17 then fails
 # the run instead of skipping it.
-REQUIRE_SPARK_ENV = "PIPELINE_GATE_REQUIRE_SPARK"
-REQUIRE_SANDBOX_ENV = "PIPELINE_GATE_REQUIRE_SANDBOX"
+REQUIRE_SPARK_ENV = "SPARK_GATE_MCP_REQUIRE_SPARK"
+REQUIRE_SANDBOX_ENV = "SPARK_GATE_MCP_REQUIRE_SANDBOX"
 
 
 @cache
@@ -84,7 +84,7 @@ def spark() -> Iterator[SparkSession]:
     """A small local SparkSession that needs no network: loopback only, no UI."""
     session = (
         SparkSession.builder.master("local[1]")
-        .appName("pipeline-gate-tests")
+        .appName("spark-gate-mcp-tests")
         .config("spark.driver.host", "127.0.0.1")
         .config("spark.driver.bindAddress", "127.0.0.1")
         .config("spark.ui.enabled", "false")

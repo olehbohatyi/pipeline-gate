@@ -22,39 +22,39 @@ uv run pytest tests/test_smoke.py::test_package_imports   # single test
 
 Add dependencies with `uv add <pkg>` (dev-only: `uv add --dev <pkg>`) and commit `uv.lock`.
 
-Spark tests carry the `spark` marker and need **Java 17** (Spark 4.1 does not start on much newer JDKs). When `JAVA_HOME` (or `java` on PATH) is not Java 17, they skip with a reason, so plain `uv run pytest` works anywhere. `PIPELINE_GATE_REQUIRE_SPARK=1` turns that skip into a failure; CI and the Spark image set it.
+Spark tests carry the `spark` marker and need **Java 17** (Spark 4.1 does not start on much newer JDKs). When `JAVA_HOME` (or `java` on PATH) is not Java 17, they skip with a reason, so plain `uv run pytest` works anywhere. `SPARK_GATE_MCP_REQUIRE_SPARK=1` turns that skip into a failure; CI and the Spark image set it.
 
 ```bash
 uv run pytest -m "not spark"             # fast path, no JVM
 uv run pytest -m spark                   # Spark tests only (Java 17 required)
 ```
 
-Sandbox tests carry the `sandbox` marker and need Docker and the sandbox image (`Dockerfile`, target `sandbox`: dependencies only, no project files). Without them they skip; `PIPELINE_GATE_REQUIRE_SANDBOX=1` (set in CI) turns the skip into a failure. Rebuild the image when `uv.lock` or `Dockerfile` changes:
+Sandbox tests carry the `sandbox` marker and need Docker and the sandbox image (`Dockerfile`, target `sandbox`: dependencies only, no project files). Without them they skip; `SPARK_GATE_MCP_REQUIRE_SANDBOX=1` (set in CI) turns the skip into a failure. Rebuild the image when `uv.lock` or `Dockerfile` changes:
 
 ```bash
-docker build --target sandbox -t pipeline-gate-sandbox .
+docker build --target sandbox -t spark-gate-mcp-sandbox .
 uv run pytest -m sandbox
 ```
 
 The default image of the same `Dockerfile` holds the project and its tests. CI builds it and runs the whole test suite inside with no network:
 
 ```bash
-docker build -t pipeline-gate-spark .
-docker run --rm --network none pipeline-gate-spark                          # all tests
-docker run --rm --network none pipeline-gate-spark pytest -p no:cacheprovider -m spark
+docker build -t spark-gate-mcp .
+docker run --rm --network none spark-gate-mcp                          # all tests
+docker run --rm --network none spark-gate-mcp pytest -p no:cacheprovider -m spark
 ```
 
 The MCP server runs over stdio. `.mcp.json` registers it for Claude Code:
 
 ```bash
-uv run python -m pipeline_gate.server
+uv run python -m spark_gate_mcp.server
 ```
 
-Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
+Planned entry points (from the PRD): `spark-gate-mcp approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
 
 ## Rules
 
-- One issue means one branch and one PR. Tests go in the same PR as the code. The backlog lives in the Linear project pipeline-gate (team OLE). Use the issue's branch name (e.g. `olehbohatyi/ole-89-pg-01-bootstrap`), reference the issue in the PR, and merge to `main` only after review.
+- One issue means one branch and one PR. Tests go in the same PR as the code. The backlog lives in the Linear project spark-gate-mcp (team OLE). Use the issue's branch name (e.g. `olehbohatyi/ole-89-pg-01-bootstrap`), reference the issue in the PR, and merge to `main` only after review.
 - No features outside the PRD scope. Non-goals: web UI, orchestrator, streaming, data mesh, real ERP connector, multi-user. If scope grows, cut P1 first and do not add gates.
 - Use the official `mcp` SDK **2.x** with the `MCPServer` class. Do not use the v1 API (e.g. `FastMCP` from `mcp.server.fastmcp`).
 - **Never write to stdout in the stdio MCP server**: stdout carries the protocol. Log to stderr.
@@ -64,15 +64,15 @@ Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the hum
 
 ## Architecture
 
-pipeline-gate is a Python MCP server. Through it an AI agent writes PySpark pipelines, and a pipeline can be published only after automated gates pass and a human approves.
+spark-gate-mcp is a Python MCP server. Through it an AI agent writes PySpark pipelines, and a pipeline can be published only after automated gates pass and a human approves.
 
 Core split: **the server never calls an LLM.** The agent (Claude Code, or the headless eval runner) decides what to do; the server decides what is allowed.
 
-Packages in `src/pipeline_gate/`: `server` (MCP tools, pydantic input validation), `catalog` (datasets and contracts, read-only to the agent), `sandbox` (runs agent code in Docker), `gates`, `runs` (run state in SQLite, audit log), `approval` (human CLI), `cli`. Top level: `catalog/`, `contracts/` (YAML output contracts written by humans), `data/synthetic/`, `evals/{cases, mutants, reports, runner}`, `tests/`.
+Packages in `src/spark_gate_mcp/`: `server` (MCP tools, pydantic input validation), `catalog` (datasets and contracts, read-only to the agent), `sandbox` (runs agent code in Docker), `gates`, `runs` (run state in SQLite, audit log), `approval` (human CLI), `cli`. Top level: `catalog/`, `contracts/` (YAML output contracts written by humans), `data/synthetic/`, `evals/{cases, mutants, reports, runner}`, `tests/`.
 
 ### Run lifecycle
 
-`save_pipeline` → `validate_pipeline` (G1, static, code not executed) → `run_tests` (G2) → `run_pipeline` (output to staging) → `check_quality` (G3–G6) → `request_approval` (only when all gates pass) → human runs `pipeline-gate approve` → `publish_pipeline` (new dataset version). At most 5 attempts per run.
+`save_pipeline` → `validate_pipeline` (G1, static, code not executed) → `run_tests` (G2) → `run_pipeline` (output to staging) → `check_quality` (G3–G6) → `request_approval` (only when all gates pass) → human runs `spark-gate-mcp approve` → `publish_pipeline` (new dataset version). At most 5 attempts per run.
 
 Invariants that cut across modules:
 

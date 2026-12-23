@@ -13,7 +13,7 @@ from itertools import islice
 from pathlib import Path
 from typing import Any
 
-from pipeline_gate.catalog.models import DataFormat, Dataset
+from spark_gate_mcp.catalog.models import DataFormat, Dataset
 
 MAX_SAMPLE_ROWS = 5
 MAX_VALUE_CHARS = 80

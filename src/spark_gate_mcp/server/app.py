@@ -13,7 +13,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, Field, ValidationError
 
-from pipeline_gate.catalog import (
+from spark_gate_mcp.catalog import (
     REPO_ROOT,
     Catalog,
     CatalogError,
@@ -23,9 +23,9 @@ from pipeline_gate.catalog import (
     load_catalog,
     load_contract,
 )
-from pipeline_gate.catalog.models import IDENTIFIER_RE
-from pipeline_gate.catalog.sample import SampleError, SampleRow, read_sample
-from pipeline_gate.server.errors import ErrorBody, ErrorCode, GateError
+from spark_gate_mcp.catalog.models import IDENTIFIER_RE
+from spark_gate_mcp.catalog.sample import SampleError, SampleRow, read_sample
+from spark_gate_mcp.server.errors import ErrorBody, ErrorCode, GateError
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +121,7 @@ def build_server(root: Path = REPO_ROOT) -> MCPServer:
 
     Files are read on every call, so edits by a human show up without a restart.
     """
-    server = GateServer("pipeline-gate", instructions=INSTRUCTIONS)
+    server = GateServer("spark-gate-mcp", instructions=INSTRUCTIONS)
     contracts_dir = root / "contracts"
 
     def catalog() -> Catalog:

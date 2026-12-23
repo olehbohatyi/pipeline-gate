@@ -1,6 +1,6 @@
-# pipeline-gate
+# spark-gate-mcp
 
-[![CI](https://github.com/olehbohatyi/pipeline-gate/actions/workflows/ci.yml/badge.svg)](https://github.com/olehbohatyi/pipeline-gate/actions/workflows/ci.yml)
+[![CI](https://github.com/olehbohatyi/spark-gate-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/olehbohatyi/spark-gate-mcp/actions/workflows/ci.yml)
 
 An MCP server through which an AI agent builds PySpark pipelines. A pipeline is published only after
 automated gates pass and a human approves it.
@@ -45,7 +45,7 @@ flowchart LR
 Requires [uv](https://docs.astral.sh/uv/) 0.12, which installs Python 3.14 if it is missing.
 
 ```bash
-git clone https://github.com/olehbohatyi/pipeline-gate && cd pipeline-gate
+git clone https://github.com/olehbohatyi/spark-gate-mcp && cd spark-gate-mcp
 uv sync --locked
 uv run pytest
 ```
@@ -53,8 +53,8 @@ uv run pytest
 Spark tests need Java 17 and are skipped without it. To run everything in Docker instead:
 
 ```bash
-docker build -t pipeline-gate-spark .
-docker run --rm --network none pipeline-gate-spark
+docker build -t spark-gate-mcp .
+docker run --rm --network none spark-gate-mcp
 ```
 
 To use the server, open the folder in Claude Code: [.mcp.json](.mcp.json) registers it. Then ask, for

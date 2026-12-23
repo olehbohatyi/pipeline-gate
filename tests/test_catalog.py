@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline_gate.catalog import (
+from spark_gate_mcp.catalog import (
     CATALOG_PATH,
     CONTRACTS_DIR,
     REPO_ROOT,

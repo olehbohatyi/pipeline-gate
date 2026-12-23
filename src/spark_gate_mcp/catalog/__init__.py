@@ -1,6 +1,6 @@
 """Dataset catalog and output contracts: read-only descriptions, never data."""
 
-from pipeline_gate.catalog.loader import (
+from spark_gate_mcp.catalog.loader import (
     CATALOG_PATH,
     CONTRACTS_DIR,
     REPO_ROOT,
@@ -10,7 +10,7 @@ from pipeline_gate.catalog.loader import (
     load_contract,
     load_contracts,
 )
-from pipeline_gate.catalog.models import (
+from spark_gate_mcp.catalog.models import (
     Catalog,
     Contract,
     ContractColumn,
