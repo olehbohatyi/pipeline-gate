@@ -7,9 +7,9 @@ automated gates pass and a human approves it.
 
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
-> **Status: in development.** The catalog, contracts, Spark image and read-only MCP tools work today.
+> **Status: in development.** An agent can read the catalog, save a pipeline and pass gate G1 today.
 > The sandbox runner is in place but not yet exposed as a tool.
-> Gates, approval and evals are next; see [Roadmap](#roadmap).
+> The other gates, approval and evals are next; see [Roadmap](#roadmap).
 
 ## How it works
 
@@ -65,6 +65,9 @@ example, "Which datasets are available, and what does the customer_revenue contr
 | `list_datasets` | available datasets |
 | `describe_dataset` | columns and up to 5 sample rows, personal data masked |
 | `get_contract` | the output contract a pipeline must satisfy |
+| `save_pipeline` | a run id; saving again is the next of 5 attempts |
+| `validate_pipeline` | problems found by gate G1, without running the code |
+| `get_run` | status and gate results of every attempt |
 
 ## Roadmap
 
@@ -72,7 +75,8 @@ example, "Which datasets are available, and what does the customer_revenue contr
 - [x] Spark image and a first PySpark job, tested in CI
 - [x] MCP server with read tools
 - [x] Docker sandbox for agent code
-- [ ] Pipeline runs and gates G1–G6
+- [x] Pipeline runs and gate G1
+- [ ] Execution and gates G2–G6
 - [ ] Human approval, versioned publishing, audit log
 - [ ] Evals: 12 faulty pipelines and 10 agent tasks
 

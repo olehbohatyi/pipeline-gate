@@ -50,6 +50,8 @@ The MCP server runs over stdio. `.mcp.json` registers it for Claude Code:
 uv run python -m spark_gate_mcp.server
 ```
 
+Run state and the audit log live in `.state/` (gitignored); `SPARK_GATE_MCP_STATE_DIR` moves them. Tests always use a temporary directory.
+
 Planned entry points (from the PRD): `spark-gate-mcp approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
 
 ## Rules
