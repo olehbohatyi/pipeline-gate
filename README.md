@@ -1,6 +1,10 @@
 # spark-gate-mcp
 
 [![CI](https://github.com/olehbohatyi/spark-gate-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/olehbohatyi/spark-gate-mcp/actions/workflows/ci.yml)
+[![Python 3.14](https://img.shields.io/badge/python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![PySpark 4.1](https://img.shields.io/badge/pyspark-4.1-E25A1C?logo=apachespark&logoColor=white)](https://spark.apache.org/)
+[![MCP SDK 2.x](https://img.shields.io/badge/MCP%20SDK-2.x-000000?logo=modelcontextprotocol&logoColor=white)](https://modelcontextprotocol.io/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 An MCP server through which an AI agent builds PySpark pipelines. A pipeline is published only after
 automated gates pass and a human approves it.
@@ -94,3 +98,7 @@ Python 3.14 · PySpark 4.1 · MCP SDK 2 · pydantic · Docker · pytest · ruff 
 
 - [Product requirements](docs/PRD.md)
 - [Design decisions](docs/DECISIONS.md)
+
+## License
+
+[MIT](LICENSE)
