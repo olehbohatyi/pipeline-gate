@@ -6,7 +6,7 @@ Dec 15, 2026 · @Oleh Bohatyi
 
 **pipeline-gate is a Python MCP server through which an AI agent builds PySpark pipelines. A pipeline can be published only after automated checks and human approval.**
 
-**Technologies:** Python, PySpark, MCP, Docker, pydantic, SQLite, pytest, ruff, uv, GitHub Actions, Anthropic SDK. All data is synthetic, in an ERP style.
+**Technologies:** Python, PySpark, MCP, Docker, pydantic, SQLite, pytest, ruff, uv, GitHub Actions, `claude` CLI. All data is synthetic, in an ERP style.
 
 ## Use case and scope
 

@@ -16,7 +16,7 @@ Template:
 
 **Context:** the eval runner needs a model; the PRD named the Anthropic SDK, which needs an API key.
 **Decision:** the runner calls `claude -p` as a subprocess. Tests and CI replace that call with a stub. A non-zero exit, a timeout or empty output is an infrastructure failure, not a model answer.
-**Consequences:** real-model reports are produced locally, not in CI. The cost the CLI reports is an estimate.
+**Consequences:** real-model reports are produced locally, not in CI. The cost the CLI reports is an estimate. The per-run limit goes to each call as `--max-budget-usd`, set to what is left after the earlier calls.
 
 ## 2026-12-15: Spark image layout and example pipelines (OLE-90)
 
