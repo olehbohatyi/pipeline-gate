@@ -5,6 +5,7 @@ with agent code, so nothing it reports can be trusted: the container is the boun
 """
 
 import json
+import os
 import sys
 import traceback
 from importlib.util import module_from_spec, spec_from_file_location
@@ -70,6 +71,8 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    # One stream, or Docker may deliver an error before the output that led to it.
+    os.dup2(1, 2)
     try:
         main()
     except Exception:

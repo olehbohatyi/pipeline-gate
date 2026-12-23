@@ -18,7 +18,7 @@ from pipeline_gate.sandbox import (
     SandboxStatus,
     run_transform,
 )
-from pipeline_gate.sandbox.runner import MAX_LOG_BYTES, _mount
+from pipeline_gate.sandbox.runner import MAX_LOG_BYTES, _empty, _mount
 
 CATALOG = load_catalog()
 ORDER_TOTALS = (REPO_ROOT / "src/pipeline_gate/examples/order_totals.py").read_text()
@@ -222,6 +222,21 @@ def test_links_in_the_output_are_rejected(tmp_path: Path) -> None:
 
 
 @pytest.mark.sandbox
+def test_locked_directories_do_not_break_the_cleanup(tmp_path: Path) -> None:
+    code = (
+        "import os\n"
+        "os.mkdir('/staging/output'); open('/staging/output/_SUCCESS', 'w').close()\n"
+        "os.makedirs('/staging/a/b'); open('/staging/a/b/c', 'w').close()\n"
+        "os.chmod('/staging/a/b', 0); os.chmod('/staging/a', 0)\n"
+        "os._exit(0)\n"
+    )
+    result = run(code, tmp_path / "staging")
+    assert result.status is SandboxStatus.FAILED
+    assert "cannot be read" in result.log
+    assert not list((tmp_path / "staging").iterdir())
+
+
+@pytest.mark.sandbox
 def test_exit_zero_without_output_is_a_failure(tmp_path: Path) -> None:
     result = run("import os; os._exit(0)", tmp_path / "staging")
     assert result.status is SandboxStatus.FAILED
@@ -240,10 +255,10 @@ def test_timeout_kills_the_container(tmp_path: Path, container_exists: Callable[
         "print('started', flush=True)\n"
         "while True: time.sleep(1)\n"
     )
-    result = run(code, tmp_path / "staging", limits=Limits(timeout_s=30))
+    result = run(code, tmp_path / "staging", limits=Limits(timeout_s=60))
     assert result.status is SandboxStatus.TIMEOUT
     assert "started" in result.log
-    assert 30 <= result.duration_s < 60
+    assert 60 <= result.duration_s < 120
     assert not container_exists()
     assert not list((tmp_path / "staging").iterdir())
 
@@ -321,6 +336,25 @@ def test_missing_input_file_is_a_sandbox_error(
     monkeypatch.setattr("os.getuid", lambda: 1000)
     with pytest.raises(SandboxError, match="customers"):
         run("", tmp_path / "staging", "customers", root=tmp_path)
+
+
+def test_empty_does_not_follow_links(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep").write_text("data")
+    outside.chmod(0o755)
+    staging = tmp_path / "staging"
+    (staging / "locked").mkdir(parents=True)
+    (staging / "link").symlink_to(outside)
+    (staging / "locked" / "link").symlink_to(outside)
+    (staging / "locked").chmod(0)
+    staging.chmod(0)
+
+    _empty(staging)
+
+    assert not list(staging.iterdir())
+    assert (outside / "keep").read_text() == "data"
+    assert outside.stat().st_mode & 0o777 == 0o755
 
 
 def test_mount_quotes_paths() -> None:

@@ -159,7 +159,7 @@ def _command(name: str, image: str, mounts: Sequence[str], limits: Limits) -> li
         *("--ulimit", f"fsize={MAX_FILE_BYTES}", "--log-driver", "none"),
         *("--workdir", "/tmp", "--env", "HOME=/tmp"),
         *(arg for m in mounts for arg in ("--mount", m)),
-        *(image, "python", "-I", "/sandbox/entrypoint.py"),
+        *(image, "python", "-I", "-u", "/sandbox/entrypoint.py"),
     ]
 
 
@@ -259,19 +259,39 @@ def _remove(name: str, proc: subprocess.Popen[bytes]) -> None:
 
 def _output_problem(staging: Path) -> str | None:
     """Agent code can write anything here. A link would make the host read its own files."""
-    for folder, dirs, files in os.walk(staging):
-        for entry in (*dirs, *files):
-            mode = os.lstat(os.path.join(folder, entry)).st_mode
-            if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
-                return "The output contains something other than plain files."
+    try:
+        for folder, dirs, files in os.walk(staging, onerror=_raise):
+            for entry in (*dirs, *files):
+                path = os.path.join(folder, entry)
+                mode = os.lstat(path).st_mode
+                if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                    return "The output contains something other than plain files."
+                if not os.access(path, os.R_OK):
+                    return "The output contains files that cannot be read."
+    except OSError:
+        return "The output contains files that cannot be read."
     if not (staging / "output" / "_SUCCESS").is_file():
         return "The run ended without writing an output."
     return None
 
 
+def _raise(error: OSError) -> None:
+    raise error
+
+
 def _empty(directory: Path) -> None:
-    for entry in directory.iterdir():
-        if entry.is_dir() and not entry.is_symlink():
-            shutil.rmtree(entry)
-        else:
-            entry.unlink()
+    """Delete everything in a directory, also what agent code made inaccessible."""
+    try:
+        directory.chmod(0o700)
+        for folder, dirs, _ in os.walk(directory):  # opens a folder before walking into it
+            for name in dirs:
+                path = Path(folder, name)
+                if not path.is_symlink():
+                    path.chmod(0o700)
+        for entry in directory.iterdir():
+            if entry.is_dir() and not entry.is_symlink():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+    except OSError as e:
+        raise SandboxError(f"could not empty the staging directory: {e.strerror or e}") from e
