@@ -1,8 +1,8 @@
 {
   "mcpServers": {
-    "pipeline-gate": {
+    "spark-gate-mcp": {
       "command": "uv",
-      "args": ["run", "--locked", "python", "-m", "pipeline_gate.server"]
+      "args": ["run", "--locked", "python", "-m", "spark_gate_mcp.server"]
     }
   }
 }

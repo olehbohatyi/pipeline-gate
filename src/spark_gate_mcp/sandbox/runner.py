@@ -24,10 +24,10 @@ from enum import StrEnum
 from pathlib import Path
 from typing import IO
 
-from pipeline_gate.catalog import Dataset
+from spark_gate_mcp.catalog import Dataset
 
-IMAGE = "pipeline-gate-sandbox"
-LABEL = "pipeline-gate.sandbox"
+IMAGE = "spark-gate-mcp-sandbox"
+LABEL = "spark-gate-mcp.sandbox"
 ENTRYPOINT = Path(__file__).with_name("entrypoint.py")
 MAX_LOG_BYTES = 64 * 1024
 MAX_FILE_BYTES = 1024**3
@@ -84,7 +84,7 @@ def run_transform(
     if any(staging.iterdir()):
         raise SandboxError("the staging directory is not empty")
 
-    with tempfile.TemporaryDirectory(prefix="pipeline-gate-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="spark-gate-mcp-") as tmp:
         job = Path(tmp).resolve()
         mounts = [
             _mount(job, "/job"),
@@ -166,7 +166,7 @@ def _command(name: str, image: str, mounts: Sequence[str], limits: Limits) -> li
 def _run_container(
     image: str, mounts: Sequence[str], limits: Limits, staging: Path
 ) -> SandboxResult:
-    name = f"pipeline-gate-{uuid.uuid4().hex}"
+    name = f"spark-gate-mcp-{uuid.uuid4().hex}"
     started = time.monotonic()
     try:
         proc = subprocess.Popen(

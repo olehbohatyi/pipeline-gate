@@ -13,7 +13,7 @@ from pyspark.sql.types import (
     StructType,
 )
 
-from pipeline_gate.examples.order_totals import transform
+from spark_gate_mcp.examples.order_totals import transform
 
 pytestmark = pytest.mark.spark
 

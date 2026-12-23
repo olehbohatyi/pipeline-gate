@@ -14,7 +14,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from pipeline_gate.catalog.models import IDENTIFIER_RE, Catalog, Contract, is_numeric
+from spark_gate_mcp.catalog.models import IDENTIFIER_RE, Catalog, Contract, is_numeric
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CATALOG_PATH = REPO_ROOT / "catalog" / "datasets.yaml"

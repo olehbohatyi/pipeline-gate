@@ -22,7 +22,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
         env:
-          PIPELINE_GATE_REQUIRE_SPARK: "1"
+          SPARK_GATE_MCP_REQUIRE_SPARK: "1"
 
   sandbox:
     runs-on: ubuntu-latest
@@ -32,15 +32,15 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: docker build --target sandbox -t pipeline-gate-sandbox .
+      - run: docker build --target sandbox -t spark-gate-mcp-sandbox .
       - run: uv run pytest -m sandbox
         env:
-          PIPELINE_GATE_REQUIRE_SANDBOX: "1"
+          SPARK_GATE_MCP_REQUIRE_SANDBOX: "1"
 
   spark-image:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t pipeline-gate-spark .
+      - run: docker build -t spark-gate-mcp .
       - name: Run tests in the container (no network)
-        run: docker run --rm --network none pipeline-gate-spark
+        run: docker run --rm --network none spark-gate-mcp

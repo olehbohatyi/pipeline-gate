@@ -1,10 +1,10 @@
-# PRD: pipeline-gate
+# PRD: spark-gate-mcp
 
 Dec 15, 2026 · @Oleh Bohatyi
 
 ## Overview
 
-**pipeline-gate is a Python MCP server through which an AI agent builds PySpark pipelines. A pipeline can be published only after automated checks and human approval.**
+**spark-gate-mcp is a Python MCP server through which an AI agent builds PySpark pipelines. A pipeline can be published only after automated checks and human approval.**
 
 **Technologies:** Python, PySpark, MCP, Docker, pydantic, SQLite, pytest, ruff, uv, GitHub Actions, `claude` CLI. All data is synthetic, in an ERP style.
 
@@ -106,7 +106,7 @@ forbidden_columns: [email, phone]
 
 ### Approval
 
-- A human runs `pipeline-gate approve <run_id>` and sees the code, the gate results and an output sample.
+- A human runs `spark-gate-mcp approve <run_id>` and sees the code, the gate results and an output sample.
 - Confirmation requires an interactive terminal and typing the pipeline name.
 - An approval is bound to the SHA-256 of the code, the contract and the input files. Any change revokes it.
 - Known limitation, stated in the README: an agent with shell access on the same machine can bypass the CLI. In the demo and evals the agent has MCP tools only. Production use needs a separate service and identity.
@@ -150,7 +150,7 @@ Results are compared with the reference ignoring row order. The agent never sees
 
 ```text
 CLAUDE.md  README.md  docs/{PRD.md, DECISIONS.md}
-src/pipeline_gate/{server, catalog, sandbox, gates, runs, approval, cli}
+src/spark_gate_mcp/{server, catalog, sandbox, gates, runs, approval, cli}
 catalog/  contracts/  data/synthetic/
 evals/{cases, mutants, reports, runner}
 tests/
@@ -200,4 +200,4 @@ Each item is one issue. The order follows the dependencies.
 **Open questions**
 
 - [x] Is there an API key and a budget for model runs? No API key: runs use the local `claude` CLI.
-- [ ] Is `pipeline-gate` the final repository name?
+- [x] Is `pipeline-gate` the final repository name? No: the project is now `spark-gate-mcp`.

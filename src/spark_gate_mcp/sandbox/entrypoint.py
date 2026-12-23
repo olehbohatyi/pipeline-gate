@@ -1,6 +1,6 @@
 """Runs inside the sandbox container: load inputs, call ``transform``, write Parquet.
 
-The runner mounts this file, so it must not import ``pipeline_gate``. It shares a process
+The runner mounts this file, so it must not import ``spark_gate_mcp``. It shares a process
 with agent code, so nothing it reports can be trusted: the container is the boundary.
 """
 
@@ -38,7 +38,7 @@ def main() -> None:
 
     spark = (
         SparkSession.builder.master(f"local[{job['cores']}]")
-        .appName("pipeline-gate-sandbox")
+        .appName("spark-gate-mcp-sandbox")
         .config("spark.driver.memory", f"{job['heap_mb']}m")
         .config("spark.driver.host", "127.0.0.1")
         .config("spark.driver.bindAddress", "127.0.0.1")

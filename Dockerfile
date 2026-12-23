@@ -2,11 +2,11 @@
 # needed at runtime (dependencies are installed at build time). Two images:
 #
 # sandbox: dependencies only, no project files or data. Runs agent code.
-#   docker build --target sandbox -t pipeline-gate-sandbox .
+#   docker build --target sandbox -t spark-gate-mcp-sandbox .
 #
 # default: the project and its tests.
-#   docker build -t pipeline-gate-spark .
-#   docker run --rm --network none pipeline-gate-spark
+#   docker build -t spark-gate-mcp .
+#   docker run --rm --network none spark-gate-mcp
 
 # Pinned by digest; bump tag and digest together, deliberately.
 ARG PYTHON_IMAGE=python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
@@ -30,7 +30,7 @@ ENV PATH="/app/.venv/bin:${JAVA_HOME}/bin:${PATH}" \
     UV_NO_CACHE=1 \
     PYSPARK_PYTHON=python \
     SPARK_LOCAL_IP=127.0.0.1 \
-    PIPELINE_GATE_REQUIRE_SPARK=1
+    SPARK_GATE_MCP_REQUIRE_SPARK=1
 
 WORKDIR /app
 

@@ -13,9 +13,9 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult
 
-from pipeline_gate.catalog import REPO_ROOT
-from pipeline_gate.catalog.sample import MAX_VALUE_CHARS, PII_MASK
-from pipeline_gate.server import build_server
+from spark_gate_mcp.catalog import REPO_ROOT
+from spark_gate_mcp.catalog.sample import MAX_VALUE_CHARS, PII_MASK
+from spark_gate_mcp.server import build_server
 
 READ_TOOLS = {"list_datasets", "describe_dataset", "get_contract"}
 
@@ -200,7 +200,7 @@ def test_crash_does_not_leak_details(monkeypatch: pytest.MonkeyPatch) -> None:
     def crash(*_: Any) -> None:
         raise RuntimeError("SECRET")
 
-    monkeypatch.setattr("pipeline_gate.server.app.load_catalog", crash)
+    monkeypatch.setattr("spark_gate_mcp.server.app.load_catalog", crash)
     body = error(REPO_ROOT, "list_datasets")
     assert body["code"] == "internal_error"
     assert "SECRET" not in str(body)
@@ -221,7 +221,7 @@ def test_unrecognized_sdk_error_is_internal(monkeypatch: pytest.MonkeyPatch) -> 
 
 def test_stdio_server_answers(tmp_path: Path) -> None:
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "pipeline_gate.server"], cwd=tmp_path
+        command=sys.executable, args=["-m", "spark_gate_mcp.server"], cwd=tmp_path
     )
     result = with_client(params, lambda c: c.call_tool("list_datasets", {}))
     assert len(result.structured_content["datasets"]) == 3
@@ -243,7 +243,7 @@ def test_stdout_carries_only_protocol_messages() -> None:
         request(3, "tools/call", {"name": "get_contract", "arguments": {"name": "nope"}}),
     ]
     with subprocess.Popen(
-        [sys.executable, "-m", "pipeline_gate.server"],
+        [sys.executable, "-m", "spark_gate_mcp.server"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
