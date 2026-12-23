@@ -45,6 +45,7 @@ Planned entry points (from the PRD): `pipeline-gate approve <run_id>` is the hum
 - No features outside the PRD scope. Non-goals: web UI, orchestrator, streaming, data mesh, real ERP connector, multi-user. If scope grows, cut P1 first and do not add gates.
 - Use the official `mcp` SDK **2.x** with the `MCPServer` class. Do not use the v1 API (e.g. `FastMCP` from `mcp.server.fastmcp`).
 - **Never write to stdout in the stdio MCP server**: stdout carries the protocol. Log to stderr.
+- LLM calls (evals only) go through the local `claude -p` CLI, not the Anthropic SDK or an API key. Tests and CI stub the call.
 - Synthetic data only, ERP style (orders, order items, customers).
 - Stack versions: Python 3.14, PySpark 4.1.x, Java 17.
 
