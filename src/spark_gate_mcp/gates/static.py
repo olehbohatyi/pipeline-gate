@@ -48,7 +48,6 @@ ALLOWED_IMPORTS: dict[str, frozenset[str] | None] = {
     "pyspark.sql.types": None,
     "pyspark.sql.window": None,
     "re": None,
-    "string": None,
     "typing": None,
 }
 _TEST_IMPORTS = ALLOWED_IMPORTS | {"pytest": None, "pipeline": None}
@@ -71,6 +70,7 @@ _FORBIDDEN_ATTRIBUTES = (
     | {"builtins", "importlib", "io", "os", "pathlib", "shutil", "socket", "subprocess", "sys"}
     | {"java_method", "reflect", "try_reflect"}  # call Java from SQL functions
     | {"ForwardRef", "evaluate_forward_ref", "get_type_hints"}  # evaluate strings
+    | {"Formatter", "get_field", "importorskip"}  # reach attributes and modules by string
 )
 
 

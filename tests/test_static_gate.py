@@ -70,6 +70,7 @@ def transform(inputs: dict[str, DataFrame]) -> DataFrame:
         "from pyspark.sql.functions import sys",
         "import spark_gate_mcp",
         "import pytest",
+        "import string",
     ],
 )
 @pytest.mark.parametrize("where", ["{}\n" + GOOD, "def transform(inputs):\n    {}\n    return 1\n"])
@@ -101,6 +102,8 @@ def test_forbidden_imports(line: str, where: str) -> None:
         "re.enum.sys.modules",
         "re.enum.bltns.eval('1')",
         "typing.get_type_hints(inputs)",
+        "re.string.Formatter()",
+        "f.get_field('0.__init__.__globals__', [inputs], {})",
         "F.reflect(F.lit('java.lang.System'), F.lit('exit'))",
     ],
 )
@@ -126,6 +129,11 @@ def test_aliased_builtin_is_found_where_it_is_taken() -> None:
     [issue] = check_static("f = open\n" + GOOD, TESTS)
     assert (issue.file, issue.line, issue.rule) == ("pipeline.py", 1, "forbidden")
     assert "open" in issue.message
+
+
+def test_pytest_cannot_import_a_module_by_name() -> None:
+    [issue] = check_static(GOOD, 'import pytest\n\npytest.importorskip("os")\n' + TESTS)
+    assert (issue.file, issue.rule) == ("test_pipeline.py", "forbidden")
 
 
 def test_the_tests_file_is_checked_too() -> None:

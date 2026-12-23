@@ -24,7 +24,7 @@ Template:
 - G1 checks the code and the tests: an allowlist of modules, and a list of names and attributes that are refused wherever they appear, called or not. Attributes that start with `_` are refused too. Only UTF-8 files are accepted, so Python runs the text that was checked.
 - From ruff, G1 takes only errors (`E9`, `F`) and ignores `noqa` and project settings. An attempt must not be lost to style. ruff is now a runtime dependency.
 
-**Consequences:** a column named like a refused attribute needs `F.col("read")`. SQL inside strings (`F.expr`) is not analysed; the sandbox contains it. Someone with access to the file can still edit the log: triggers stop mistakes, not the owner of the machine.
+**Consequences:** a column named like a refused attribute needs `F.col("read")`. Strings are not analysed: neither SQL in `F.expr` nor conditions that pytest evaluates, such as `skipif("...")`. The sandbox contains those. Someone with access to the file can still edit the log: triggers stop mistakes, not the owner of the machine.
 
 ## 2026-12-23: Renamed to spark-gate-mcp
 
