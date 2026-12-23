@@ -29,7 +29,14 @@ uv run pytest -m "not spark"             # fast path, no JVM
 uv run pytest -m spark                   # Spark tests only (Java 17 required)
 ```
 
-The Spark image (`Dockerfile`: Python 3.14, Temurin JRE 17, deps from `uv.lock`, non-root user) is the base for the sandbox. CI builds it and runs the whole test suite inside with no network:
+Sandbox tests carry the `sandbox` marker and need Docker and the sandbox image (`Dockerfile`, target `sandbox`: dependencies only, no project files). Without them they skip; `PIPELINE_GATE_REQUIRE_SANDBOX=1` (set in CI) turns the skip into a failure. Rebuild the image when `uv.lock` or `Dockerfile` changes:
+
+```bash
+docker build --target sandbox -t pipeline-gate-sandbox .
+uv run pytest -m sandbox
+```
+
+The default image of the same `Dockerfile` holds the project and its tests. CI builds it and runs the whole test suite inside with no network:
 
 ```bash
 docker build -t pipeline-gate-spark .

@@ -24,6 +24,19 @@ jobs:
         env:
           PIPELINE_GATE_REQUIRE_SPARK: "1"
 
+  sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: docker build --target sandbox -t pipeline-gate-sandbox .
+      - run: uv run pytest -m sandbox
+        env:
+          PIPELINE_GATE_REQUIRE_SANDBOX: "1"
+
   spark-image:
     runs-on: ubuntu-latest
     steps:
