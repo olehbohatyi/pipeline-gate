@@ -1,4 +1,4 @@
-"""Run a pipeline's ``transform`` in a Docker container and collect its output.
+"""Run a pipeline, its tests or a check of its output in a Docker container.
 
 The container has no network, no capabilities, a read-only root and no access to the host
 beyond read-only inputs and one writable staging directory. The code in it is hostile by
@@ -18,11 +18,13 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
+
+from pydantic import BaseModel, Field, ValidationError
 
 from spark_gate_mcp.catalog import Dataset
 
@@ -31,7 +33,10 @@ LABEL = "spark-gate-mcp.sandbox"
 ENTRYPOINT = Path(__file__).with_name("entrypoint.py")
 MAX_LOG_BYTES = 64 * 1024
 MAX_FILE_BYTES = 1024**3
+MAX_REPORT_BYTES = 1024**2
 DOCKER_TIMEOUT_S = 30
+# If the server dies, nobody removes the container; it then stops by itself this much later.
+ORPHAN_GRACE_S = 60
 
 
 class SandboxError(Exception):
@@ -54,12 +59,57 @@ class Limits:
     pids: int = 512
 
 
+class CodeError(BaseModel):
+    """An exception from agent code. Untrusted, and ``text`` may contain input data."""
+
+    type: str
+    condition: str | None = None  # Spark's name for the error, e.g. DIVIDE_BY_ZERO
+    text: str = ""
+    file: str | None = None
+    line: int | None = None
+
+
+class TestFailure(BaseModel):
+    __test__ = False  # not a test class for pytest
+
+    test: str
+    error: CodeError
+
+
+class TestReport(BaseModel):
+    """What pytest reported. It shares a process with agent code, so it proves nothing."""
+
+    __test__ = False
+
+    passed: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    skipped: int = Field(ge=0)
+    failures: list[TestFailure]
+
+
+class ColumnProfile(BaseModel):
+    name: str
+    type: str
+    nulls: int
+    distinct: int
+
+
+class OutputProfile(BaseModel):
+    """Statistics and first rows of an output. Names and values may contain input data."""
+
+    row_count: int
+    column_count: int
+    columns: list[ColumnProfile]  # the first ones, if there are very many
+    rows: list[list[str | None]]
+
+
 @dataclass(frozen=True)
 class SandboxResult:
     status: SandboxStatus
     log: str  # last output of the container: untrusted, and may contain input data
     duration_s: float
-    output: Path | None  # Parquet directory; set only when status is OK
+    output: Path | None = None  # Parquet directory of a successful transform
+    error: CodeError | None = None  # set when the code raised an exception
 
 
 def run_transform(
@@ -76,63 +126,127 @@ def run_transform(
     ``root`` is the project root that dataset paths are relative to. ``staging`` must be
     empty or missing, and is emptied again unless the run succeeds.
     """
-    limits = limits or Limits()
-    if os.getuid() == 0:
-        raise SandboxError("refusing to run as root: the container uses the caller's user id")
     staging = staging.resolve()
     staging.mkdir(parents=True, exist_ok=True)
     if any(staging.iterdir()):
         raise SandboxError("the staging directory is not empty")
+    mounts = []
+    for ds in inputs:
+        source = (root / ds.path).resolve()
+        if not source.is_file():
+            raise SandboxError(f"dataset {ds.id!r}: the data file is missing")
+        mounts.append(_mount(source, f"/inputs/{_input_file(ds)}"))
+    spec = [
+        {
+            "id": ds.id,
+            "file": _input_file(ds),
+            "format": ds.format.value,
+            "schema": ", ".join(f"`{c.name}` {c.type}" for c in ds.columns),
+        }
+        for ds in inputs
+    ]
 
+    ok = False
+    try:
+        result = _run_job(
+            {"mode": "transform", "inputs": spec},
+            {"pipeline.py": code},
+            mounts,
+            staging=staging,
+            expected="output/_SUCCESS",
+            limits=limits,
+            image=image,
+        )
+        ok = result.status is SandboxStatus.OK
+        return replace(result, output=staging / "output") if ok else result
+    finally:
+        if not ok:
+            empty_directory(staging)
+
+
+def run_tests(
+    code: str, tests: str, *, limits: Limits | None = None, image: str = IMAGE
+) -> tuple[SandboxResult, TestReport | None]:
+    """Run the agent's pytest module against its pipeline. No dataset is mounted.
+
+    Failing tests are a successful run: the report, set only when status is OK, lists them.
+    """
+    files = {"pipeline.py": code, "test_pipeline.py": tests}
+    return _run_report(TestReport, {"mode": "tests"}, files, [], limits, image)
+
+
+def profile_output(
+    output: Path, *, limits: Limits | None = None, image: str = IMAGE
+) -> tuple[SandboxResult, OutputProfile | None]:
+    """Read a transform's output in a fresh container, without any agent code in it."""
+    mounts = [_mount(output.resolve(), "/output")]
+    return _run_report(OutputProfile, {"mode": "profile"}, {}, mounts, limits, image)
+
+
+def _run_report[M: BaseModel](
+    model: type[M],
+    spec: dict[str, Any],
+    files: Mapping[str, str],
+    mounts: Sequence[str],
+    limits: Limits | None,
+    image: str,
+) -> tuple[SandboxResult, M | None]:
+    with tempfile.TemporaryDirectory(prefix="spark-gate-mcp-") as tmp:
+        staging = Path(tmp).resolve()
+        try:
+            result = _run_job(
+                spec,
+                files,
+                mounts,
+                staging=staging,
+                expected="report.json",
+                limits=limits,
+                image=image,
+            )
+            if result.status is not SandboxStatus.OK:
+                return result, None
+            report = _read_json(staging / "report.json", model)
+        finally:
+            empty_directory(staging)
+    if report is None:
+        log = f"{result.log}\nThe run left no valid report.".strip()
+        return replace(result, status=SandboxStatus.FAILED, log=log), None
+    return result, report
+
+
+def _run_job(
+    spec: dict[str, Any],
+    files: Mapping[str, str],
+    mounts: Sequence[str],
+    *,
+    staging: Path,
+    expected: str,
+    limits: Limits | None,
+    image: str,
+) -> SandboxResult:
+    """Run the entrypoint once. ``expected`` is the file a successful run leaves in staging."""
+    limits = limits or Limits()
+    if os.getuid() == 0:
+        raise SandboxError("refusing to run as root: the container uses the caller's user id")
+    spec = {"cores": limits.cpus, "heap_mb": limits.memory_mb // 2, **spec}
+    passwd = f"sandbox:x:{os.getuid()}:{os.getgid()}::/tmp:/usr/sbin/nologin\n"
     with tempfile.TemporaryDirectory(prefix="spark-gate-mcp-") as tmp:
         job = Path(tmp).resolve()
-        mounts = [
+        for name, text in {**files, "passwd": passwd, "job.json": json.dumps(spec)}.items():
+            (job / name).write_text(text, encoding="utf-8")
+        all_mounts = [
             _mount(job, "/job"),
             _mount(ENTRYPOINT, "/sandbox/entrypoint.py"),
             # Java needs a name for the user id.
             _mount(job / "passwd", "/etc/passwd"),
             _mount(staging, "/staging", readonly=False),
+            *mounts,
         ]
-        for ds in inputs:
-            source = (root / ds.path).resolve()
-            if not source.is_file():
-                raise SandboxError(f"dataset {ds.id!r}: the data file is missing")
-            mounts.append(_mount(source, f"/inputs/{_input_file(ds)}"))
-        _write_job(job, code, inputs, limits)
-
-        ok = False
-        try:
-            result = _run_container(image, mounts, limits, staging)
-            ok = result.status is SandboxStatus.OK
-            return result
-        finally:
-            if not ok:
-                _empty(staging)
+        return _run_container(image, all_mounts, limits, staging, expected)
 
 
 def _input_file(ds: Dataset) -> str:
     return f"{ds.id}.{ds.format.value}"
-
-
-def _write_job(job: Path, code: str, inputs: Sequence[Dataset], limits: Limits) -> None:
-    (job / "pipeline.py").write_text(code, encoding="utf-8")
-    (job / "passwd").write_text(
-        f"sandbox:x:{os.getuid()}:{os.getgid()}::/tmp:/usr/sbin/nologin\n", encoding="utf-8"
-    )
-    spec = {
-        "cores": limits.cpus,
-        "heap_mb": limits.memory_mb // 2,
-        "inputs": [
-            {
-                "id": ds.id,
-                "file": _input_file(ds),
-                "format": ds.format.value,
-                "schema": ", ".join(f"`{c.name}` {c.type}" for c in ds.columns),
-            }
-            for ds in inputs
-        ],
-    }
-    (job / "job.json").write_text(json.dumps(spec), encoding="utf-8")
 
 
 def _mount(source: Path, target: str, *, readonly: bool = True) -> str:
@@ -159,12 +273,13 @@ def _command(name: str, image: str, mounts: Sequence[str], limits: Limits) -> li
         *("--ulimit", f"fsize={MAX_FILE_BYTES}", "--log-driver", "none"),
         *("--workdir", "/tmp", "--env", "HOME=/tmp"),
         *(arg for m in mounts for arg in ("--mount", m)),
-        *(image, "python", "-I", "-u", "/sandbox/entrypoint.py"),
+        *(image, "timeout", "--signal=KILL", str(limits.timeout_s + ORPHAN_GRACE_S)),
+        *("python", "-I", "-u", "/sandbox/entrypoint.py"),
     ]
 
 
 def _run_container(
-    image: str, mounts: Sequence[str], limits: Limits, staging: Path
+    image: str, mounts: Sequence[str], limits: Limits, staging: Path, expected: str
 ) -> SandboxResult:
     name = f"spark-gate-mcp-{uuid.uuid4().hex}"
     started = time.monotonic()
@@ -192,16 +307,17 @@ def _run_container(
     log = tail.text()
 
     if timed_out:
-        return SandboxResult(SandboxStatus.TIMEOUT, log, duration, None)
+        return SandboxResult(SandboxStatus.TIMEOUT, log, duration)
     if state is None or state["Status"] == "created":  # agent code never ran
         raise SandboxError(f"docker could not start the sandbox: {log.strip()[-500:]}")
     if state["OOMKilled"]:
-        return SandboxResult(SandboxStatus.OUT_OF_MEMORY, log, duration, None)
-    problem = _output_problem(staging) if state["ExitCode"] == 0 else None
+        return SandboxResult(SandboxStatus.OUT_OF_MEMORY, log, duration)
+    problem = _output_problem(staging, expected) if state["ExitCode"] == 0 else None
     if state["ExitCode"] != 0 or problem:
         log = f"{log}\n{problem}".strip() if problem else log
-        return SandboxResult(SandboxStatus.FAILED, log, duration, None)
-    return SandboxResult(SandboxStatus.OK, log, duration, staging / "output")
+        error = _read_json(staging / "error.json", CodeError)
+        return SandboxResult(SandboxStatus.FAILED, log, duration, error=error)
+    return SandboxResult(SandboxStatus.OK, log, duration)
 
 
 class _Tail:
@@ -257,7 +373,7 @@ def _remove(name: str, proc: subprocess.Popen[bytes]) -> None:
             proc.wait()
 
 
-def _output_problem(staging: Path) -> str | None:
+def _output_problem(staging: Path, expected: str) -> str | None:
     """Agent code can write anything here. A link would make the host read its own files."""
     try:
         for folder, dirs, files in os.walk(staging, onerror=_raise):
@@ -270,16 +386,29 @@ def _output_problem(staging: Path) -> str | None:
                     return "The output contains files that cannot be read."
     except OSError:
         return "The output contains files that cannot be read."
-    if not (staging / "output" / "_SUCCESS").is_file():
+    if not (staging / expected).is_file():
         return "The run ended without writing an output."
     return None
+
+
+def _read_json[M: BaseModel](path: Path, model: type[M]) -> M | None:
+    """Read a file agent code may have written: no links, no pipes, limited size."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with open(fd, "rb") as f:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None
+            data = f.read(MAX_REPORT_BYTES + 1)
+        return model.model_validate_json(data) if len(data) <= MAX_REPORT_BYTES else None
+    except OSError, ValidationError:
+        return None
 
 
 def _raise(error: OSError) -> None:
     raise error
 
 
-def _empty(directory: Path) -> None:
+def empty_directory(directory: Path) -> None:
     """Delete everything in a directory, also what agent code made inaccessible."""
     try:
         directory.chmod(0o700)

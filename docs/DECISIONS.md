@@ -12,6 +12,22 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-24: Execution, gate G2 and error texts (OLE-95)
+
+**Context:** the PRD asks for `run_tests` and `run_pipeline` in the sandbox, and for Spark errors that are short and carry a hint. It does not say where tests get a Spark session, who computes the statistics, or what an error may reveal. Spark quotes cells: `CAST_INVALID_INPUT` on the `email` column shows a customer's address.
+**Decision:**
+- The order is enforced: `run_tests` needs G1 passed and `run_pipeline` needs G2 passed, for the current attempt. The last result of a gate counts. New statuses are `tested` and `executed`. A failed `run_pipeline` makes the run `rejected` and is kept in the history as the step `run`.
+- Tests get the session through a `spark` fixture, because G1 forbids creating one. No dataset is mounted for them, so their errors are shown in full.
+- G2 needs at least one test that passed and none that failed. Failing tests are a normal result with `issues`. A failed `run_pipeline` is an error with the code `pipeline_failed`.
+- With real inputs, the error text is shown only for errors that come from the code itself, such as an unknown column. For other errors the agent gets the kind, the line in `pipeline.py` and a hint. It can reproduce them in a test to see the text.
+- Everything `run_pipeline` shows (error text, column names, sample) also goes through `PiiMask`. It replaces the PII values of the inputs wherever they appear. Sample columns named like a PII or forbidden column are hidden whole. The container log is never returned.
+- A second container without agent code reads the Parquet and computes the statistics and the sample, so the pipeline cannot forge them.
+- Output goes to `<state>/staging/<run_id>/<attempt>/output`. Only the last output of a run is kept. One container runs at a time, because each may take 2 GB.
+- `sandbox_unavailable` means Docker or the image is the problem. It decides nothing about the run.
+- If the server dies, the container stops by itself 60 s after its time limit.
+
+**Consequences:** `run_pipeline` pays for two Spark starts. The mask reads every PII value of the inputs into memory, which is fine for synthetic data. It does not recognise values that the code has changed, and code written to leak data can still do so, for example through the line of an error. G6 must check the whole output, not the sample.
+
 ## 2026-12-23: Runs, attempts and gate G1 (OLE-94)
 
 **Context:** the PRD gives `save_pipeline` a name, code and tests, at most 5 attempts per run and an append-only audit log. It does not say how a pipeline finds its contract, what an attempt is, what happens after the fifth, or what G1 allows.

@@ -68,8 +68,10 @@ BEGIN SELECT RAISE(ABORT, 'the audit log is append-only'); END;
 
 class RunStatus(StrEnum):
     SAVED = "saved"
-    REJECTED = "rejected"  # the last gate that ran did not pass
+    REJECTED = "rejected"  # the last step that ran did not pass
     VALIDATED = "validated"  # G1 passed
+    TESTED = "tested"  # G2 passed
+    EXECUTED = "executed"  # the output is in staging
 
 
 class UnknownRun(Exception):
@@ -101,6 +103,11 @@ class Attempt:
     @property
     def code_sha256(self) -> str:
         return hashlib.sha256(self.code.encode()).hexdigest()
+
+    def passed(self, gate: str) -> bool:
+        """Whether the last check of this gate passed."""
+        results = [g.passed for g in self.gates if g.gate == gate]
+        return bool(results) and results[-1]
 
 
 @dataclass(frozen=True)

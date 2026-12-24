@@ -11,9 +11,9 @@ automated gates pass and a human approves it.
 
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
-> **Status: in development.** An agent can read the catalog, save a pipeline and pass gate G1 today.
-> The sandbox runner is in place but not yet exposed as a tool.
-> The other gates, approval and evals are next; see [Roadmap](#roadmap).
+> **Status: in development.** Today an agent can read the catalog, save a pipeline, test it and run it
+> in the sandbox (gates G1 and G2). The other gates, approval and evals are next; see
+> [Roadmap](#roadmap).
 
 ## How it works
 
@@ -61,6 +61,12 @@ docker build -t spark-gate-mcp .
 docker run --rm --network none spark-gate-mcp
 ```
 
+The server runs agent code in a separate image, so build it once before you use the server:
+
+```bash
+docker build --target sandbox -t spark-gate-mcp-sandbox .
+```
+
 To use the server, open the folder in Claude Code: [.mcp.json](.mcp.json) registers it. Then ask, for
 example, "Which datasets are available, and what does the customer_revenue contract require?"
 
@@ -71,6 +77,8 @@ example, "Which datasets are available, and what does the customer_revenue contr
 | `get_contract` | the output contract a pipeline must satisfy |
 | `save_pipeline` | a run id; saving again is the next of 5 attempts |
 | `validate_pipeline` | problems found by gate G1, without running the code |
+| `run_tests` | results of the agent's tests, run in the sandbox (gate G2) |
+| `run_pipeline` | statistics and up to 5 output rows, personal data masked; the output stays in staging |
 | `get_run` | status and gate results of every attempt |
 
 ## Roadmap
@@ -80,7 +88,8 @@ example, "Which datasets are available, and what does the customer_revenue contr
 - [x] MCP server with read tools
 - [x] Docker sandbox for agent code
 - [x] Pipeline runs and gate G1
-- [ ] Execution and gates G2–G6
+- [x] Execution in the sandbox and gate G2
+- [ ] Gates G3–G6
 - [ ] Human approval, versioned publishing, audit log
 - [ ] Evals: 12 faulty pipelines and 10 agent tasks
 
@@ -91,6 +100,8 @@ Python 3.14 · PySpark 4.1 · MCP SDK 2 · pydantic · Docker · pytest · ruff 
 ## Limitations
 
 - All data is synthetic.
+- Personal data is masked by value, in any letter case. A value that the code has changed, such as a
+  phone number without its dashes, is not recognised.
 - Approval will be a local command, so an agent with shell access on the same machine could bypass it.
   The agent should have the MCP tools only; production use needs a separate service and identity.
 
