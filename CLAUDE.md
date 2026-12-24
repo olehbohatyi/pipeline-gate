@@ -57,6 +57,12 @@ The MCP server runs over stdio. `.mcp.json` registers it for Claude Code:
 uv run python -m spark_gate_mcp.server
 ```
 
+The demo starts an interactive Claude Code that has the server's tools only (`docs/DEMO.md`). It spends real usage:
+
+```bash
+./scripts/demo.sh
+```
+
 The human approval CLI, which needs an interactive terminal:
 
 ```bash

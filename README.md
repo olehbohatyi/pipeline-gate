@@ -11,9 +11,6 @@ automated gates pass and a human approves it.
 
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
-> **Status: in development.** The whole path works, from reading the catalog to publishing an approved
-> version, and so do the evals. A demo is next; see [Roadmap](#roadmap).
-
 ## How it works
 
 ```mermaid
@@ -30,7 +27,8 @@ flowchart LR
 2. It writes one function, `transform(inputs: dict[str, DataFrame]) -> DataFrame`, and its tests.
 3. The server runs the code in a Docker sandbox without network and checks the result.
 4. A human reviews the code, the gate results and a sample, then approves in the terminal.
-5. The agent publishes a new version. Any change to the code, contract or inputs revokes the approval.
+5. The agent publishes a new version. Any change to the code, contract, inputs or output
+   revokes the approval.
 
 ## Gates
 
@@ -49,29 +47,37 @@ gate it was written for, and correct pipelines must pass on the same data.
 
 ## Quick start
 
-Requires [uv](https://docs.astral.sh/uv/) 0.12, which installs Python 3.14 if it is missing.
+Requires [uv](https://docs.astral.sh/uv/) 0.12, Docker and
+[Claude Code](https://code.claude.com/docs/en/setup). uv installs Python 3.14 if it is missing. Clone
+the repository, then run three commands in its folder:
 
 ```bash
-git clone https://github.com/olehbohatyi/spark-gate-mcp && cd spark-gate-mcp
 uv sync --locked
-uv run pytest
-```
-
-Spark tests need Java 17 and are skipped without it. To run everything in Docker instead:
-
-```bash
-docker build -t spark-gate-mcp .
-docker run --rm --network none spark-gate-mcp
-```
-
-The server runs agent code in a separate image, so build it once before you use the server:
-
-```bash
 docker build --target sandbox -t spark-gate-mcp-sandbox .
+./scripts/demo.sh
 ```
 
-To use the server, open the folder in Claude Code: [.mcp.json](.mcp.json) registers it. Then ask, for
-example, "Which datasets are available, and what does the customer_revenue contract require?"
+The last one starts Claude Code with the tools of this server and nothing else: no shell and no access
+to files. Trust the folder when it asks, then paste a task:
+
+> Build the customer_revenue pipeline: net revenue in EUR per customer. Customers without orders get
+> 0.00. Request approval when all gates pass, then wait for me.
+
+When the agent asks for approval, a human runs the command in a second terminal, reads the code, the
+gate results and a sample, and types the name of the pipeline. No tool can do this for the agent.
+
+```bash
+uv run spark-gate-mcp approve <run_id>
+```
+
+Back in Claude Code, "Approved, publish it" finishes the run. Published versions are in
+`.state/published/<name>/v<N>/`: the Parquet files in `data/`, and a `manifest.json` with the approver
+and the SHA-256 of everything the approval was bound to.
+
+[docs/DEMO.md](docs/DEMO.md) walks through the demo step by step. In a normal Claude Code session,
+[.mcp.json](.mcp.json) registers the server next to the other tools; see [Limitations](#limitations).
+
+## Tools
 
 | Tool | Returns |
 | --- | --- |
@@ -87,15 +93,19 @@ example, "Which datasets are available, and what does the customer_revenue contr
 | `publish_pipeline` | the new dataset version; needs a valid approval |
 | `get_run` | status and gate results of every attempt |
 
-No tool approves a run. When the agent asks for approval, a human runs the command in a terminal,
-reads the code, the gate results and a sample, and types the name of the pipeline:
+## Tests
 
 ```bash
-uv run spark-gate-mcp approve <run_id>
+uv run pytest
 ```
 
-Published versions are in `.state/published/<name>/v<N>/`: the Parquet files in `data/`, and a
-`manifest.json` with the approver and the SHA-256 of everything the approval was bound to.
+Spark tests need Java 17, and sandbox tests need the sandbox image; without them they are skipped. To
+run the Spark tests in Docker instead:
+
+```bash
+docker build -t spark-gate-mcp .
+docker run --rm --network none spark-gate-mcp
+```
 
 ## Evals
 

@@ -12,6 +12,12 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-25: The demo agent has MCP tools only (OLE-103)
+
+**Context:** the demo needs an interactive agent, but one with a shell could run the approval command itself.
+**Decision:** `scripts/demo.sh` starts Claude Code without built-in tools, other MCP servers or user settings. The human approves in a second terminal.
+**Consequences:** the demo shows the same separation as the evals. A normal session in the repository uses `.mcp.json` next to all other tools and does not have it.
+
 ## 2026-12-24: Eval runner and cases (OLE-99)
 
 **Context:** the PRD asks for a headless agent with the MCP tools only, 10 cases with a hidden reference, and a report. It leaves open how the agent is cut off from the reference, who approves, how outputs are compared, and what the cost limit covers.
