@@ -36,6 +36,13 @@ docker build --target sandbox -t spark-gate-mcp-sandbox .
 uv run pytest -m sandbox
 ```
 
+The faulty pipelines have a CI job of their own. `evals/mutants/mutants.yaml` says which gate must stop each one:
+
+```bash
+uv run pytest tests/test_mutants.py                     # all 12, plus correct pipelines
+uv run pytest tests/test_mutants.py -k inner_join       # one of them
+```
+
 The default image of the same `Dockerfile` holds the project and its tests. CI builds it and runs the whole test suite inside with no network:
 
 ```bash

@@ -33,7 +33,21 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: docker build --target sandbox -t spark-gate-mcp-sandbox .
-      - run: uv run pytest -m sandbox
+      - run: uv run pytest -m sandbox --ignore=tests/test_mutants.py
+        env:
+          SPARK_GATE_MCP_REQUIRE_SANDBOX: "1"
+
+  mutants:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: docker build --target sandbox -t spark-gate-mcp-sandbox .
+      - name: Every faulty pipeline must be caught by its gate
+        run: uv run pytest -v tests/test_mutants.py
         env:
           SPARK_GATE_MCP_REQUIRE_SANDBOX: "1"
 
