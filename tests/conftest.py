@@ -1,8 +1,11 @@
 import os
+import pty
 import re
+import select
 import shutil
 import subprocess
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
 
@@ -86,6 +89,40 @@ def state_dir(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Monk
     path = tmp_path_factory.mktemp("state")
     monkeypatch.setenv(STATE_DIR_ENV, str(path))
     return path
+
+
+@pytest.fixture
+def at_terminal() -> Callable[[list[str], str, str], tuple[int, str]]:
+    """Run a command in a real terminal; when it shows ``prompt``, type ``answer``."""
+
+    def run(command: list[str], prompt: str, answer: str) -> tuple[int, str]:
+        ours, theirs = pty.openpty()
+        process = subprocess.Popen(command, stdin=theirs, stdout=theirs, stderr=theirs)
+        os.close(theirs)
+        screen, typed, deadline = b"", False, time.monotonic() + 300
+        try:
+            while time.monotonic() < deadline:
+                if select.select([ours], [], [], 1)[0]:
+                    try:
+                        chunk = os.read(ours, 4096)
+                    except OSError:  # Linux: the other side is closed
+                        chunk = b""
+                    if not chunk:
+                        break
+                    screen += chunk
+                elif process.poll() is not None:
+                    break
+                if not typed and prompt.encode() in screen:
+                    os.write(ours, answer.encode() + b"\n")
+                    typed = True
+            return process.wait(10), screen.decode(errors="replace")
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            os.close(ours)
+
+    return run
 
 
 @pytest.fixture(scope="session")
