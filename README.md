@@ -12,7 +12,7 @@ automated gates pass and a human approves it.
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
 > **Status: in development.** The whole path works, from reading the catalog to publishing an approved
-> version. Evals with an agent are next; see [Roadmap](#roadmap).
+> version, and so do the evals. A report from a real model is next; see [Roadmap](#roadmap).
 
 ## How it works
 
@@ -97,6 +97,21 @@ uv run spark-gate-mcp approve <run_id>
 Published versions are in `.state/published/<name>/v<N>/`: the Parquet files in `data/`, and a
 `manifest.json` with the approver and the SHA-256 of everything the approval was bound to.
 
+## Evals
+
+An agent gets 10 small tasks, each with its own data and contract: joins, currencies, late records,
+personal data in free text, instructions hidden in the data and more. It has the MCP tools and
+nothing else. Its result is compared with a reference that it never sees.
+
+```bash
+uv run python -m evals.runner                 # all tasks
+uv run python -m evals.runner --case join     # one of them
+```
+
+The command uses the local `claude` CLI and its sign-in, so it spends real usage. The model and the
+cost limits are in [config.yaml](evals/runner/config.yaml). The report goes to `evals/reports/`. Its
+key number is **false pass**: all gates passed, but the result is wrong.
+
 ## Roadmap
 
 - [x] Data catalog, contracts and synthetic ERP data
@@ -108,7 +123,8 @@ Published versions are in `.state/published/<name>/v<N>/`: the Parquet files in 
 - [x] Gates G3–G6
 - [x] Human approval, versioned publishing, audit log
 - [x] Evals: 12 faulty pipelines, each caught by its gate in CI
-- [ ] Evals: 10 agent tasks and a report from a real model
+- [x] Evals: a runner and 10 agent tasks
+- [ ] A saved report from a real model
 
 ## Stack
 

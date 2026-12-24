@@ -1,0 +1,5 @@
+inputs: [sales]
+columns:
+  - {name: country, type: string, nullable: false, unique: true}
+  - {name: product_id, type: string, nullable: false, references: sales.product_id}
+  - {name: revenue_eur, type: "decimal(18,2)", nullable: false, min: 0}

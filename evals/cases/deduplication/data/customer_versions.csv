@@ -1,0 +1,11 @@
+customer_id,version,changed_at,segment,city,deleted
+K1,1,2026-01-01T08:00:00,retail,Bonn,false
+K1,2,2026-02-01T08:00:00,wholesale,Bonn,false
+K2,1,2026-01-02T08:00:00,retail,Gent,false
+K2,1,2026-01-02T08:00:00,retail,Gent,false
+K3,1,2026-01-03T09:00:00,online,Lyon,false
+K3,2,2026-01-03T09:00:00,online,Paris,false
+K4,1,2026-01-04T08:00:00,retail,Rome,false
+K4,2,2026-03-01T08:00:00,retail,Rome,true
+K5,3,2026-01-05T08:00:00,retail,Oslo,false
+K5,2,2026-02-05T08:00:00,online,Oslo,false

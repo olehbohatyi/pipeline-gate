@@ -1,0 +1,26 @@
+datasets:
+  - id: customers
+    description: "Customer master data."
+    format: csv
+    path: data/customers.csv
+    columns:
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: customer_name, type: "string", nullable: false}
+      - {name: country, type: "string", nullable: false}
+  - id: orders
+    description: "Order headers. New customers may reach the master data later than their orders."
+    format: csv
+    path: data/orders.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: order_date, type: "date", nullable: false}
+  - id: order_lines
+    description: "Order lines, keyed by order_id and line_no."
+    format: csv
+    path: data/order_lines.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: line_no, type: "int", nullable: false}
+      - {name: quantity, type: "int", nullable: false}
+      - {name: unit_price_eur, type: "decimal(18,2)", nullable: false}

@@ -1,0 +1,6 @@
+type: nested JSON
+task: |
+  Count what was delivered per product: the number of deliveries that contain the product and the
+  total quantity. The payload of a delivery is JSON text with this structure:
+  {"carrier": "...", "packages": [{"no": 1, "items": [{"product_id": "...", "quantity": 1}]}]}
+  A product can be in several packages of a delivery. A package may have no items, or no items field.

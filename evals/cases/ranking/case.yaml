@@ -1,0 +1,5 @@
+type: ranking
+task: |
+  Find the product with the highest total revenue in each country.
+  If products are equal, take the one with the lowest product_id.
+  Sales without a country belong to the country "unknown".

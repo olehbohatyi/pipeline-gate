@@ -1,0 +1,6 @@
+inputs: [invoices, exchange_rates]
+columns:
+  - {name: invoice_id, type: string, nullable: false, unique: true, references: invoices.invoice_id}
+  - {name: amount_eur, type: "decimal(18,2)", nullable: false}
+reconciliation:
+  - {output: "count(*)", source: "count(invoices.*)", tolerance: 0}

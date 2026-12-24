@@ -1,0 +1,7 @@
+order_id,customer_id,note
+O1,A1,Call [redacted] before delivery
+O2,A2,Invoice to [redacted] and [redacted]
+O3,A3,Leave at door 0103
+O4,A1,
+O5,A2,Deliver after 17:00
+O6,A3,[redacted] / [redacted]

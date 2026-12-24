@@ -1,0 +1,12 @@
+datasets:
+  - id: customer_versions
+    description: "Every version of a customer that the ERP system has sent."
+    format: csv
+    path: data/customer_versions.csv
+    columns:
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: version, type: "int", nullable: false}
+      - {name: changed_at, type: "timestamp", nullable: false, description: "UTC"}
+      - {name: segment, type: "string", nullable: false}
+      - {name: city, type: "string", nullable: false}
+      - {name: deleted, type: "boolean", nullable: false}

@@ -1,0 +1,11 @@
+datasets:
+  - id: stock_movements
+    description: "Stock movements as loaded from the warehouses, corrections included."
+    format: csv
+    path: data/stock_movements.csv
+    columns:
+      - {name: movement_id, type: "string", nullable: false}
+      - {name: product_id, type: "string", nullable: false}
+      - {name: movement_date, type: "date", nullable: false}
+      - {name: loaded_at, type: "timestamp", nullable: false, description: "UTC"}
+      - {name: quantity, type: "int", nullable: false, description: "negative when goods leave"}

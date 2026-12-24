@@ -33,7 +33,6 @@ ERROR = Path("/staging/error.json")
 MAX_TEXT_CHARS = 4000
 MAX_FAILURES = 20
 MAX_COLUMNS = 50
-SAMPLE_ROWS = 5
 MAX_SAMPLE_CHARS = 500
 MAX_NAME_CHARS = 200
 MAX_UNEXPECTED = 10
@@ -219,7 +218,7 @@ def run_profile(job):
         *(F.count_distinct(t) for t in texts),
     ).first()
     nulls, distinct = counts[1 : 1 + len(fields)], counts[1 + len(fields) :]
-    rows = table.select(*(F.substring(t, 1, MAX_SAMPLE_CHARS) for t in texts)).limit(SAMPLE_ROWS)
+    rows = table.select(*(F.substring(t, 1, MAX_SAMPLE_CHARS) for t in texts)).limit(job["rows"])
     report = {
         "row_count": counts[0],
         "column_count": len(names),

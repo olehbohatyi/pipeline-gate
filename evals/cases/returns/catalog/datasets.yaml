@@ -1,0 +1,19 @@
+datasets:
+  - id: sales
+    description: "Sales, one row per line."
+    format: csv
+    path: data/sales.csv
+    columns:
+      - {name: sale_id, type: "string", nullable: false}
+      - {name: product_id, type: "string", nullable: false}
+      - {name: quantity, type: "int", nullable: false}
+      - {name: amount_eur, type: "decimal(18,2)", nullable: false}
+  - id: returns
+    description: "Returned goods, one row per line. They may belong to sales before this extract."
+    format: csv
+    path: data/returns.csv
+    columns:
+      - {name: return_id, type: "string", nullable: false}
+      - {name: product_id, type: "string", nullable: false}
+      - {name: quantity, type: "int", nullable: false}
+      - {name: amount_eur, type: "decimal(18,2)", nullable: false}

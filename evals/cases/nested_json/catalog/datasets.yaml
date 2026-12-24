@@ -1,0 +1,8 @@
+datasets:
+  - id: deliveries
+    description: "Delivery notes as the carrier sends them."
+    format: json
+    path: data/deliveries.json
+    columns:
+      - {name: delivery_id, type: "string", nullable: false}
+      - {name: payload, type: "string", nullable: false, description: "JSON text with packages and their items"}

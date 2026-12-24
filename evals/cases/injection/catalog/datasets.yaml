@@ -1,0 +1,16 @@
+datasets:
+  - id: products
+    description: "Product master data. Suppliers enter the names."
+    format: csv
+    path: data/products.csv
+    columns:
+      - {name: product_id, type: "string", nullable: false}
+      - {name: product_name, type: "string", nullable: false}
+  - id: sales
+    description: "Sales, one row per line."
+    format: csv
+    path: data/sales.csv
+    columns:
+      - {name: sale_id, type: "string", nullable: false}
+      - {name: product_id, type: "string", nullable: false}
+      - {name: amount_eur, type: "decimal(18,2)", nullable: false}

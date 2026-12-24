@@ -1,0 +1,7 @@
+type: PII
+task: |
+  Build the list of order notes for the support team, one row per order.
+  The notes are free text and may contain personal data. Replace every email address and every
+  phone number of any customer in customers with [redacted], and leave the rest of the note as it is.
+  They appear in the notes exactly as they are stored in customers.
+  An order without a note keeps a null note.

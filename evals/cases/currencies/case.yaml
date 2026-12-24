@@ -1,0 +1,6 @@
+type: currencies
+task: |
+  Convert every invoice to EUR.
+  Use the latest rate of the currency on or before the invoice date; there is not a rate for every
+  day. An invoice in EUR needs no rate. Round each invoice half up to 2 decimals.
+  Credit notes have negative amounts and stay negative.

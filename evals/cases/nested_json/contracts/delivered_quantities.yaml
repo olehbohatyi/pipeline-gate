@@ -1,0 +1,5 @@
+inputs: [deliveries]
+columns:
+  - {name: product_id, type: string, nullable: false, unique: true}
+  - {name: delivery_count, type: bigint, nullable: false, min: 1}
+  - {name: quantity, type: bigint, nullable: false, min: 1}

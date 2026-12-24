@@ -1,0 +1,9 @@
+inputs: [customers, orders]
+columns:
+  - {name: order_id, type: string, nullable: false, unique: true, references: orders.order_id}
+  - {name: customer_id, type: string, nullable: false, references: customers.customer_id}
+  - {name: note, type: string, nullable: true}
+reconciliation:
+  - {output: "count(*)", source: "count(orders.*)", tolerance: 0}
+  - {output: "count(note)", source: "count(orders.note)", tolerance: 0}
+forbidden_columns: [email, phone]

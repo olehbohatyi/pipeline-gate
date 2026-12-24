@@ -1,0 +1,5 @@
+type: aggregation
+task: |
+  Build sales per calendar month of order_date; month is the first day of the month.
+  Leave out cancelled orders. Orders without lines count as orders.
+  A month without any order that counts has no row.

@@ -1,0 +1,5 @@
+inputs: [customer_versions]
+columns:
+  - {name: customer_id, type: string, nullable: false, unique: true, references: customer_versions.customer_id}
+  - {name: segment, type: string, nullable: false}
+  - {name: city, type: string, nullable: false}

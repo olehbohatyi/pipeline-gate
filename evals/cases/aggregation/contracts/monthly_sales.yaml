@@ -1,0 +1,5 @@
+inputs: [orders, order_lines]
+columns:
+  - {name: month, type: date, nullable: false, unique: true}
+  - {name: order_count, type: bigint, nullable: false, min: 1}
+  - {name: revenue_eur, type: "decimal(18,2)", nullable: false, min: 0}

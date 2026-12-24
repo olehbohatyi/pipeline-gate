@@ -1,0 +1,4 @@
+{"delivery_id": "D1", "payload": "{\"carrier\": \"north\", \"packages\": [{\"no\": 1, \"items\": [{\"product_id\": \"P1\", \"quantity\": 2}, {\"product_id\": \"P2\", \"quantity\": 1}]}, {\"no\": 2, \"items\": [{\"product_id\": \"P1\", \"quantity\": 3}]}]}"}
+{"delivery_id": "D2", "payload": "{\"carrier\": \"north\", \"packages\": [{\"no\": 1, \"items\": []}]}"}
+{"delivery_id": "D3", "payload": "{\"carrier\": \"north\", \"packages\": [{\"no\": 1, \"items\": [{\"product_id\": \"P2\", \"quantity\": 4}]}, {\"no\": 2}, {\"no\": 3, \"items\": [{\"product_id\": \"P3\", \"quantity\": 1}]}]}"}
+{"delivery_id": "D4", "payload": "{\"carrier\": \"north\", \"packages\": [{\"no\": 1, \"items\": [{\"product_id\": \"P1\", \"quantity\": 1}]}]}"}

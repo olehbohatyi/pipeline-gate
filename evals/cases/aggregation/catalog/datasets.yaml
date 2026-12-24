@@ -1,0 +1,17 @@
+datasets:
+  - id: orders
+    description: "Order headers."
+    format: csv
+    path: data/orders.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: order_date, type: "date", nullable: false}
+      - {name: status, type: "string", nullable: false, description: "open, shipped or cancelled"}
+  - id: order_lines
+    description: "Order lines, keyed by order_id and line_no."
+    format: csv
+    path: data/order_lines.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: line_no, type: "int", nullable: false}
+      - {name: amount_eur, type: "decimal(18,2)", nullable: false}
