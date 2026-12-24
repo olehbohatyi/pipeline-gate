@@ -18,7 +18,7 @@ from spark_gate_mcp.sandbox import (
     SandboxStatus,
     run_transform,
 )
-from spark_gate_mcp.sandbox.runner import MAX_LOG_BYTES, _empty, _mount
+from spark_gate_mcp.sandbox.runner import MAX_LOG_BYTES, _mount, empty_directory
 
 CATALOG = load_catalog()
 ORDER_TOTALS = (REPO_ROOT / "src/spark_gate_mcp/examples/order_totals.py").read_text()
@@ -350,7 +350,7 @@ def test_empty_does_not_follow_links(tmp_path: Path) -> None:
     (staging / "locked").chmod(0)
     staging.chmod(0)
 
-    _empty(staging)
+    empty_directory(staging)
 
     assert not list(staging.iterdir())
     assert (outside / "keep").read_text() == "data"
