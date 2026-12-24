@@ -1,0 +1,6 @@
+type: join
+task: |
+  Build one row per order with the country of its customer, the number of its lines and its total.
+  The total is the sum of quantity * unit_price_eur over the lines.
+  An order without lines has 0 lines and a total of 0.00.
+  If the customer is not in customers, the country is "unknown".

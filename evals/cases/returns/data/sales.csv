@@ -1,0 +1,5 @@
+sale_id,product_id,quantity,amount_eur
+S1,P1,5,50.00
+S2,P1,1,10.00
+S3,P2,2,30.00
+S4,P3,1,9.99

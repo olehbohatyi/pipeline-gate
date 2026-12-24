@@ -1,0 +1,5 @@
+inputs: [stock_movements]
+columns:
+  - {name: movement_date, type: date, nullable: false, unique: true}
+  - {name: movement_count, type: bigint, nullable: false, min: 1}
+  - {name: net_quantity, type: bigint, nullable: false}

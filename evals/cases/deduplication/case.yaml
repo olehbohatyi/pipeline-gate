@@ -1,0 +1,6 @@
+type: deduplication
+task: |
+  Build the current state of every customer from the history of versions.
+  The current version is the one with the latest changed_at. If two versions have the same
+  changed_at, the higher version number wins. The same version may be delivered more than once.
+  Leave out customers whose current version is deleted.

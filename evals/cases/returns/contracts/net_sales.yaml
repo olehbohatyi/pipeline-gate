@@ -1,0 +1,5 @@
+inputs: [sales, returns]
+columns:
+  - {name: product_id, type: string, nullable: false, unique: true}
+  - {name: net_quantity, type: bigint, nullable: false}
+  - {name: net_amount_eur, type: "decimal(18,2)", nullable: false}

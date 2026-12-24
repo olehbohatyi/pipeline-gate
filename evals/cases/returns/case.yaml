@@ -1,0 +1,4 @@
+type: two sources
+task: |
+  Build net sales per product: sales minus returns, for the quantity and for the amount.
+  Returns are stored with positive numbers. Include every product that has a sale or a return.

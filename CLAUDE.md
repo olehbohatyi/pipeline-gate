@@ -65,7 +65,13 @@ uv run spark-gate-mcp approve <run_id>
 
 Run state, the audit log, staging and published versions live in `.state/` (gitignored); `SPARK_GATE_MCP_STATE_DIR` moves them. Tests always use a temporary directory.
 
-Planned entry point (from the PRD): a single command under `evals/runner` produces an eval report.
+The eval runner calls the real `claude` CLI and costs money, so run it only when asked. `evals/runner/config.yaml` sets the model and the cost limits. Transcripts and run state go to `.state/evals/`, the report to `evals/reports/`:
+
+```bash
+uv run python -m evals.runner --case join                # one case; without --case all 10
+```
+
+In tests, `tests/fake_claude.py` stands in for the CLI. Each case in `evals/cases/` has a `reference.csv` and a `solution.py`; a Spark test keeps them in agreement.
 
 ## Rules
 

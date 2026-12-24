@@ -1,0 +1,9 @@
+sale_id,country,product_id,amount_eur
+S1,DE,P1,10.00
+S2,DE,P2,6.00
+S3,DE,P2,6.00
+S4,FR,P3,8.00
+S5,FR,P1,8.00
+S6,,P5,3.00
+S7,,P4,2.00
+S8,NL,P9,1.00

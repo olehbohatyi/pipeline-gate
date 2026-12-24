@@ -1,0 +1,5 @@
+return_id,product_id,quantity,amount_eur
+R1,P1,2,20.00
+R2,P3,1,9.99
+R3,P4,1,4.50
+R4,P1,1,10.00

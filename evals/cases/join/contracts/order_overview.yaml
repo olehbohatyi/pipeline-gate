@@ -1,0 +1,9 @@
+inputs: [customers, orders, order_lines]
+columns:
+  - {name: order_id, type: string, nullable: false, unique: true, references: orders.order_id}
+  - {name: country, type: string, nullable: false}
+  - {name: line_count, type: bigint, nullable: false, min: 0}
+  - {name: total_eur, type: "decimal(18,2)", nullable: false, min: 0}
+reconciliation:
+  - {output: "count(*)", source: "count(orders.*)", tolerance: 0}
+  - {output: "sum(line_count)", source: "count(order_lines.*)", tolerance: 0}

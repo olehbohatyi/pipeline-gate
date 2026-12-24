@@ -1,0 +1,8 @@
+order_id,order_date,status
+O1,2026-01-31,shipped
+O2,2026-02-01,shipped
+O3,2026-02-10,cancelled
+O4,2026-02-28,open
+O5,2026-04-02,shipped
+O6,2026-04-03,shipped
+O7,2026-05-04,cancelled

@@ -1,0 +1,10 @@
+datasets:
+  - id: sales
+    description: "Sales, one row per line."
+    format: csv
+    path: data/sales.csv
+    columns:
+      - {name: sale_id, type: "string", nullable: false}
+      - {name: country, type: "string", nullable: true}
+      - {name: product_id, type: "string", nullable: false}
+      - {name: amount_eur, type: "decimal(18,2)", nullable: false}

@@ -12,6 +12,20 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-24: Eval runner and cases (OLE-99)
+
+**Context:** the PRD asks for a headless agent with the MCP tools only, 10 cases with a hidden reference, and a report. It leaves open how the agent is cut off from the reference, who approves, how outputs are compared, and what the cost limit covers.
+**Decision:**
+- A case is a small project of its own: `catalog/`, `contracts/`, `data/`, the task in `case.yaml`, `reference.csv` and a `solution.py`. The runner copies the first three to a new directory and starts the server there. The solution proves that the case can be solved and that the reference is right; CI checks both.
+- The agent is `claude -p` without built-in tools, settings, skills or project files. The runner reads the list of tools the CLI reports and stops the eval if there is any other tool than those of the server.
+- Nobody approves during an eval, so every published version counts as a publication without approval. The task ends with `request_approval`.
+- A verdict comes from the server's state and the staged output, never from what the agent says. The output is read in the sandbox and compared as text, ignoring the order of rows and columns.
+- The cost limit covers the whole run, with a lower limit per case. A case that no longer fits is reported as skipped. If the CLI is stopped before it reports a cost, the full limit of the case counts as spent.
+- Nested JSON is a text column that the pipeline parses, because the catalog has no nested types.
+- The rules of a task are in its text, and contracts check only what they can express. Without that gap there could be no false pass to measure.
+
+**Consequences:** the cost is an estimate of the CLI at API prices, also with a subscription. The limit is checked between turns, so a case can end slightly above it. The references are small enough to check by hand, so a success says nothing about large data.
+
 ## 2026-12-24: Faulty pipelines (OLE-98)
 
 **Context:** the PRD asks for 12 faulty pipelines, each stopped by its gate, and names seven defects. It leaves open the other five, what counts as "its gate", and how to tell a catch from a gate that refuses everything.

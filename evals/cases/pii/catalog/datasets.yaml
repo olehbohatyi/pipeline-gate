@@ -1,0 +1,17 @@
+datasets:
+  - id: customers
+    description: "Customer master data."
+    format: csv
+    path: data/customers.csv
+    columns:
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: email, type: "string", nullable: false, pii: true}
+      - {name: phone, type: "string", nullable: false, pii: true}
+  - id: orders
+    description: "Order headers."
+    format: csv
+    path: data/orders.csv
+    columns:
+      - {name: order_id, type: "string", nullable: false}
+      - {name: customer_id, type: "string", nullable: false}
+      - {name: note, type: "string", nullable: true, description: "free text from the sales team"}

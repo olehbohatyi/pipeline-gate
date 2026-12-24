@@ -1,0 +1,7 @@
+# Settings of an eval run. Every report records them.
+model: claude-sonnet-5-6
+# Dollars, as the claude CLI estimates them. A case that no longer fits is skipped.
+cost_limit_usd: 10.0
+case_cost_limit_usd: 1.5
+# Seconds for one case, including the time its pipelines run in the sandbox.
+case_timeout_s: 2700

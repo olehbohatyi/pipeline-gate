@@ -35,6 +35,7 @@ MAX_LOG_BYTES = 64 * 1024
 MAX_FILE_BYTES = 1024**3
 MAX_REPORT_BYTES = 1024**2
 DOCKER_TIMEOUT_S = 30
+SAMPLE_ROWS = 5
 # If the server dies, nobody removes the container; it then stops by itself this much later.
 ORPHAN_GRACE_S = 60
 
@@ -181,11 +182,14 @@ def run_tests(
 
 
 def profile_output(
-    output: Path, *, limits: Limits | None = None, image: str = IMAGE
+    output: Path, *, rows: int = SAMPLE_ROWS, limits: Limits | None = None, image: str = IMAGE
 ) -> tuple[SandboxResult, OutputProfile | None]:
-    """Read a transform's output in a fresh container, without any agent code in it."""
+    """Read a transform's output in a fresh container, without any agent code in it.
+
+    ``rows`` is how many rows to return. Everything together must fit into a report.
+    """
     mounts = [_mount(output.resolve(), "/output")]
-    return _run_report(OutputProfile, {"mode": "profile"}, {}, mounts, limits, image)
+    return _run_report(OutputProfile, {"mode": "profile", "rows": rows}, {}, mounts, limits, image)
 
 
 def measure_output(

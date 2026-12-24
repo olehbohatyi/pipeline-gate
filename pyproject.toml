@@ -36,6 +36,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # for evals.runner
 addopts = "-ra --strict-markers"
 markers = [
     "sandbox: needs Docker and the spark-gate-mcp-sandbox image (deselect with -m 'not sandbox')",

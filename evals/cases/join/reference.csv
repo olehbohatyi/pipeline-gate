@@ -1,0 +1,6 @@
+order_id,country,line_count,total_eur
+O1,DE,2,25.50
+O2,NL,1,21.75
+O3,unknown,1,20.00
+O4,DE,0,0.00
+O5,FR,2,20.00
