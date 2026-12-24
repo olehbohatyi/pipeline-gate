@@ -12,6 +12,22 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-24: Gates G3 to G6 (OLE-96)
+
+**Context:** the PRD says what each gate checks, but not where the check runs, how strict the schema is, or how personal data is recognised.
+**Decision:**
+- `check_quality` runs all four gates on the whole output. One container without agent code measures the output (`measure` in the entrypoint), and the host decides (`gates/output.py`). A fact that is missing or could not be measured fails its gate.
+- The measurement takes a Spark session, so its tests run without Docker wherever Java 17 is available.
+- G3: the output has exactly the columns of the contract, with exactly their types, in any order. Spark marks every Parquet column as nullable, so nullability is checked by counting nulls, in G4.
+- G4 and G5 check only columns with the right type. The rules of the other columns fail as "not checked". NaN is outside every range.
+- G5 compares exact decimals. The sum of no rows is 0.
+- G6 has two rules. A column named in `forbidden_columns` fails, masked or not. A column that contains a PII value of the inputs fails under any name. Text is compared as lower-case letters and digits, so `15550101` matches `+1-555-0101`. Values shorter than 4 characters must be the whole cell. Numeric columns match only whole values of at least 7 digits, so that amounts rarely collide. Dates and booleans are not compared, because equal ones are common.
+- Issues carry counts, totals and column names, never cells.
+- If the check itself cannot finish, the agent gets `check_failed` and nothing is recorded.
+- The new status is `checked`. Results of G3 to G6 count only if they are newer than the last `run_pipeline`, because it replaces the output (`Attempt.output_passed`). Approval and publishing must use this, not the status: running an earlier step again moves the status back.
+
+**Consequences:** G6 does not recognise hashed, encoded or partial values. Hashing counts as masking here. It compares every distinct cell with every PII value, which is fine for synthetic data but not for large tables. A number that happens to equal a phone number fails G6, and then a human has to decide.
+
 ## 2026-12-24: Execution, gate G2 and error texts (OLE-95)
 
 **Context:** the PRD asks for `run_tests` and `run_pipeline` in the sandbox, and for Spark errors that are short and carry a hint. It does not say where tests get a Spark session, who computes the statistics, or what an error may reveal. Spark quotes cells: `CAST_INVALID_INPUT` on the `email` column shows a customer's address.

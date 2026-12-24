@@ -11,8 +11,8 @@ automated gates pass and a human approves it.
 
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
-> **Status: in development.** Today an agent can read the catalog, save a pipeline, test it and run it
-> in the sandbox (gates G1 and G2). The other gates, approval and evals are next; see
+> **Status: in development.** Today an agent can read the catalog, save a pipeline, run it in the
+> sandbox and have the output checked by gates G1–G6. Approval, publishing and evals are next; see
 > [Roadmap](#roadmap).
 
 ## How it works
@@ -79,6 +79,7 @@ example, "Which datasets are available, and what does the customer_revenue contr
 | `validate_pipeline` | problems found by gate G1, without running the code |
 | `run_tests` | results of the agent's tests, run in the sandbox (gate G2) |
 | `run_pipeline` | statistics and up to 5 output rows, personal data masked; the output stays in staging |
+| `check_quality` | result of gates G3–G6 for the whole output, with a hint for every problem |
 | `get_run` | status and gate results of every attempt |
 
 ## Roadmap
@@ -89,7 +90,7 @@ example, "Which datasets are available, and what does the customer_revenue contr
 - [x] Docker sandbox for agent code
 - [x] Pipeline runs and gate G1
 - [x] Execution in the sandbox and gate G2
-- [ ] Gates G3–G6
+- [x] Gates G3–G6
 - [ ] Human approval, versioned publishing, audit log
 - [ ] Evals: 12 faulty pipelines and 10 agent tasks
 
@@ -100,8 +101,8 @@ Python 3.14 · PySpark 4.1 · MCP SDK 2 · pydantic · Docker · pytest · ruff 
 ## Limitations
 
 - All data is synthetic.
-- Personal data is masked by value, in any letter case. A value that the code has changed, such as a
-  phone number without its dashes, is not recognised.
+- What the agent sees is masked by value, in any letter case. Gate G6 also ignores punctuation, so it
+  finds a phone number without its dashes. Neither recognises an encoded, hashed or partial value.
 - Approval will be a local command, so an agent with shell access on the same machine could bypass it.
   The agent should have the MCP tools only; production use needs a separate service and identity.
 

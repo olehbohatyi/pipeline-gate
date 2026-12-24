@@ -26,7 +26,7 @@ from typing import IO, Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from spark_gate_mcp.catalog import Dataset
+from spark_gate_mcp.catalog import Contract, Dataset
 
 IMAGE = "spark-gate-mcp-sandbox"
 LABEL = "spark-gate-mcp.sandbox"
@@ -103,6 +103,26 @@ class OutputProfile(BaseModel):
     rows: list[list[str | None]]
 
 
+class ColumnFacts(BaseModel):
+    nulls: int
+    repeated: int  # how many values are left over when each is counted once
+    out_of_range: int
+    orphans: int  # values that the referenced column does not have
+
+
+class OutputFacts(BaseModel):
+    """An output measured against its contract. Only column names come from the output."""
+
+    types: dict[str, str | None]  # contract column -> its type in the output, None if missing
+    unexpected: list[str]  # the first ones, if there are very many
+    unexpected_count: int
+    forbidden: list[str]
+    columns: dict[str, ColumnFacts] = {}  # only columns with the right type
+    totals: list[tuple[str | None, str | None] | None] = []  # output and source, per rule
+    pii: list[tuple[str, str]] = []  # output column, <input>.<column> whose values it has
+    errors: dict[str, CodeError] = {}  # gate -> why it could not be measured
+
+
 @dataclass(frozen=True)
 class SandboxResult:
     status: SandboxStatus
@@ -130,22 +150,7 @@ def run_transform(
     staging.mkdir(parents=True, exist_ok=True)
     if any(staging.iterdir()):
         raise SandboxError("the staging directory is not empty")
-    mounts = []
-    for ds in inputs:
-        source = (root / ds.path).resolve()
-        if not source.is_file():
-            raise SandboxError(f"dataset {ds.id!r}: the data file is missing")
-        mounts.append(_mount(source, f"/inputs/{_input_file(ds)}"))
-    spec = [
-        {
-            "id": ds.id,
-            "file": _input_file(ds),
-            "format": ds.format.value,
-            "schema": ", ".join(f"`{c.name}` {c.type}" for c in ds.columns),
-        }
-        for ds in inputs
-    ]
-
+    mounts, spec = _input_mounts(inputs, root), _input_spec(inputs)
     ok = False
     try:
         result = _run_job(
@@ -181,6 +186,26 @@ def profile_output(
     """Read a transform's output in a fresh container, without any agent code in it."""
     mounts = [_mount(output.resolve(), "/output")]
     return _run_report(OutputProfile, {"mode": "profile"}, {}, mounts, limits, image)
+
+
+def measure_output(
+    output: Path,
+    contract: Contract,
+    inputs: Sequence[Dataset],
+    *,
+    root: Path,
+    limits: Limits | None = None,
+    image: str = IMAGE,
+) -> tuple[SandboxResult, OutputFacts | None]:
+    """Compare an output with its contract and inputs, without any agent code around."""
+    spec = {
+        "mode": "measure",
+        "inputs": _input_spec(inputs),
+        "contract": contract.model_dump(mode="json"),
+        "pii": {ds.id: ds.pii_columns for ds in inputs},
+    }
+    mounts = [_mount(output.resolve(), "/output"), *_input_mounts(inputs, root)]
+    return _run_report(OutputFacts, spec, {}, mounts, limits, image)
 
 
 def _run_report[M: BaseModel](
@@ -243,6 +268,28 @@ def _run_job(
             *mounts,
         ]
         return _run_container(image, all_mounts, limits, staging, expected)
+
+
+def _input_mounts(inputs: Sequence[Dataset], root: Path) -> list[str]:
+    mounts = []
+    for ds in inputs:
+        source = (root / ds.path).resolve()
+        if not source.is_file():
+            raise SandboxError(f"dataset {ds.id!r}: the data file is missing")
+        mounts.append(_mount(source, f"/inputs/{_input_file(ds)}"))
+    return mounts
+
+
+def _input_spec(inputs: Sequence[Dataset]) -> list[dict[str, str]]:
+    return [
+        {
+            "id": ds.id,
+            "file": _input_file(ds),
+            "format": ds.format.value,
+            "schema": ", ".join(f"`{c.name}` {c.type}" for c in ds.columns),
+        }
+        for ds in inputs
+    ]
 
 
 def _input_file(ds: Dataset) -> str:
