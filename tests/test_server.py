@@ -19,7 +19,13 @@ from spark_gate_mcp.server import build_server
 from spark_gate_mcp.server.app import STATE_DIR_ENV
 
 READ_TOOLS = {"list_datasets", "describe_dataset", "get_contract", "get_run"}
-WRITE_TOOLS = {"save_pipeline", "validate_pipeline", "run_tests", "run_pipeline"}
+WRITE_TOOLS = {
+    "save_pipeline",
+    "validate_pipeline",
+    "run_tests",
+    "run_pipeline",
+    "check_quality",
+}
 
 
 def with_client[T](target: Any, use: Callable[[Client], Awaitable[T]]) -> T:

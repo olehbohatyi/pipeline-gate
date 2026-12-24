@@ -122,11 +122,18 @@ def test_from_code_to_staging(call: Call, state_dir: Path) -> None:
     [output] = staged(state_dir, run_id)
     assert output == state_dir / "staging" / run_id / "1" / "output"
     assert list(output.glob("*.parquet"))
+    checked = call("check_quality", run_id=run_id)
+    assert checked["status"] == "checked"
+    assert checked["gates"] == [
+        {"gate": g, "passed": True, "issues": []} for g in ("G3", "G4", "G5", "G6")
+    ]
+
     [history] = call("get_run", run_id=run_id)["history"]
     assert [(g["gate"], g["passed"]) for g in history["gates"]] == [
         ("G1", True),
         ("G2", True),
         ("run", True),
+        *((g, True) for g in ("G3", "G4", "G5", "G6")),
     ]
 
 
@@ -228,6 +235,36 @@ def test_pii_is_masked_wherever_it_appears_in_the_output(
     assert [c["name"] for c in out["statistics"]["columns"]] == list(row)
 
 
+@pytest.mark.sandbox
+def test_wrong_output_is_rejected_by_every_gate(
+    call: Call, ready: Callable[..., str], state_dir: Path
+) -> None:
+    code = IMPORTS + (
+        "def transform(inputs):\n"
+        "    return inputs['customers'].select(\n"
+        "        F.concat('customer_id', F.lit('/'), 'email').alias('customer_id'),\n"
+        "        F.lit(1).cast('decimal(18,2)').alias('revenue_eur'),\n"
+        "        'phone',\n"
+        "    )\n"
+    )
+    run_id = ready(code)
+    call("run_pipeline", run_id=run_id)
+    out = call("check_quality", run_id=run_id)
+    assert out["status"] == "rejected"
+    gates = {g["gate"]: g for g in out["gates"]}
+    assert {g for g in gates if gates[g]["passed"]} == {"G4"}
+    assert "phone" in gates["G3"]["issues"][0]["message"]
+    assert "sum(revenue_eur) is 40.00" in gates["G5"]["issues"][0]["message"]
+    messages = [i["message"] for i in gates["G6"]["issues"]]
+    assert messages == [
+        "Column phone is forbidden by the contract.",
+        "Column customer_id contains values of customers.email.",
+        "Column phone contains values of customers.phone.",
+    ]
+    assert "example.com" not in json.dumps(out)
+    assert not RunStore(state_dir).get(run_id).current.output_passed
+
+
 # --- Without a sandbox ---------------------------------------------------------------
 
 
@@ -257,6 +294,55 @@ def test_steps_have_an_order(call: Call, ready: Callable[..., str]) -> None:
     ready(ORDER_TOTALS)
     assert ready(ORDER_TOTALS, gates=()) == run_id
     assert call("run_pipeline", run_id=run_id)["code"] == "step_required"
+
+
+def test_check_quality_needs_an_output(
+    call: Call, ready: Callable[..., str], state_dir: Path
+) -> None:
+    run_id = ready(ORDER_TOTALS)
+    body = call("check_quality", run_id=run_id)
+    assert (body["code"], "run_pipeline" in body["hint"]) == ("step_required", True)
+    RunStore(state_dir).record_gate(run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED)
+    body = call("check_quality", run_id=run_id)
+    assert body["code"] == "step_required"
+    assert "no longer in staging" in body["message"]
+
+
+def test_a_check_that_cannot_finish_decides_nothing(
+    call: Call, ready: Callable[..., str], monkeypatch: pytest.MonkeyPatch, state_dir: Path
+) -> None:
+    run_id = ready(ORDER_TOTALS)
+    RunStore(state_dir).record_gate(run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED)
+    (state_dir / "staging" / run_id / "1" / "output").mkdir(parents=True)
+    timeout = SandboxResult(SandboxStatus.TIMEOUT, "", 180)
+    monkeypatch.setattr(
+        "spark_gate_mcp.server.app.measure_output", lambda *_, **__: (timeout, None)
+    )
+    assert call("check_quality", run_id=run_id)["code"] == "check_failed"
+    assert call("get_run", run_id=run_id)["status"] == "executed"
+    assert not RunStore(state_dir).get(run_id).current.output_passed
+
+
+def test_a_new_output_needs_new_checks(ready: Callable[..., str], state_dir: Path) -> None:
+    run_id = ready(ORDER_TOTALS)
+    store = RunStore(state_dir)
+    gates: dict = {g: [] for g in ("G3", "G4", "G5", "G6")}
+
+    def run() -> bool:
+        done = store.record_gate(run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED)
+        return done.current.output_passed
+
+    def check(results: dict) -> bool:
+        done = store.record_gates(run_id, 1, results, passed_status=RunStatus.CHECKED)
+        return done.current.output_passed
+
+    assert not check(gates)  # there is no output yet
+    assert not run()
+    assert not check({g: [] for g in ("G3", "G4", "G5")})
+    assert check(gates)
+    assert not check(gates | {"G5": [{"message": "off"}]})
+    assert check(gates)
+    assert not run()
 
 
 def test_the_last_result_of_a_gate_counts(

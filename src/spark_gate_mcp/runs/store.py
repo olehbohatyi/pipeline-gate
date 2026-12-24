@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import Any
 
 MAX_ATTEMPTS = 5
+RUN_STEP = "run"  # the entry for run_pipeline among the gate results
+OUTPUT_GATES = ("G3", "G4", "G5", "G6")
 RUN_ID_RE = re.compile(r"^run_[0-9a-f]{16}$")
 
 _SCHEMA = """
@@ -72,6 +74,7 @@ class RunStatus(StrEnum):
     VALIDATED = "validated"  # G1 passed
     TESTED = "tested"  # G2 passed
     EXECUTED = "executed"  # the output is in staging
+    CHECKED = "checked"  # G3 to G6 passed on that output
 
 
 class UnknownRun(Exception):
@@ -108,6 +111,19 @@ class Attempt:
         """Whether the last check of this gate passed."""
         results = [g.passed for g in self.gates if g.gate == gate]
         return bool(results) and results[-1]
+
+    @property
+    def output_passed(self) -> bool:
+        """Whether every output gate passed on the last output.
+
+        Another run_pipeline replaces the output, so older results do not count.
+        """
+        steps = [g.gate for g in self.gates]
+        if RUN_STEP not in steps:
+            return False
+        last_run = len(steps) - 1 - steps[::-1].index(RUN_STEP)
+        results = {g.gate: g.passed for g in self.gates[last_run:]}
+        return all(results.get(gate, False) for gate in (RUN_STEP, *OUTPUT_GATES))
 
 
 @dataclass(frozen=True)
@@ -182,16 +198,35 @@ class RunStore:
         issues: list[dict[str, Any]],
         passed_status: RunStatus,
     ) -> Run:
-        """Store a gate result. It moves the run only if no newer version was saved."""
+        """Store one gate result."""
+        return self.record_gates(run_id, attempt, {gate: issues}, passed_status=passed_status)
+
+    def record_gates(
+        self,
+        run_id: str,
+        attempt: int,
+        results: Mapping[str, list[dict[str, Any]]],
+        *,
+        passed_status: RunStatus,
+    ) -> Run:
+        """Store the issues of gates that ran together; a gate without issues passed.
+
+        The results move the run only if no newer version was saved.
+        """
+        now = _now()
+        status = RunStatus.REJECTED if any(results.values()) else passed_status
         with self._transaction() as db:
-            db.execute(
+            db.executemany(
                 "INSERT INTO gate_results (run_id, attempt, gate, passed, issues, checked_at)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (run_id, attempt, gate, not issues, json.dumps(issues), _now()),
+                [
+                    (run_id, attempt, gate, not issues, json.dumps(issues), now)
+                    for gate, issues in results.items()
+                ],
             )
             db.execute(
                 "UPDATE runs SET status = ? WHERE id = ? AND attempt = ?",
-                (RunStatus.REJECTED if issues else passed_status, run_id, attempt),
+                (status, run_id, attempt),
             )
             return _load(db, run_id)
 

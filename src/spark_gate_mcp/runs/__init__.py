@@ -2,7 +2,9 @@
 
 from spark_gate_mcp.runs.store import (
     MAX_ATTEMPTS,
+    OUTPUT_GATES,
     RUN_ID_RE,
+    RUN_STEP,
     Attempt,
     AttemptsExhausted,
     GateRecord,
@@ -14,7 +16,9 @@ from spark_gate_mcp.runs.store import (
 
 __all__ = [
     "MAX_ATTEMPTS",
+    "OUTPUT_GATES",
     "RUN_ID_RE",
+    "RUN_STEP",
     "Attempt",
     "AttemptsExhausted",
     "GateRecord",

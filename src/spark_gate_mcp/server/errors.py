@@ -17,6 +17,7 @@ class ErrorCode(StrEnum):
     ATTEMPTS_EXHAUSTED = "attempts_exhausted"
     STEP_REQUIRED = "step_required"
     PIPELINE_FAILED = "pipeline_failed"
+    CHECK_FAILED = "check_failed"
     SANDBOX_UNAVAILABLE = "sandbox_unavailable"
     INVALID_CATALOG = "invalid_catalog"
     DATA_UNREADABLE = "data_unreadable"
