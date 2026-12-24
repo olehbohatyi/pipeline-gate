@@ -108,7 +108,7 @@ forbidden_columns: [email, phone]
 
 - A human runs `spark-gate-mcp approve <run_id>` and sees the code, the gate results and an output sample.
 - Confirmation requires an interactive terminal and typing the pipeline name.
-- An approval is bound to the SHA-256 of the code, the contract and the input files. Any change revokes it.
+- An approval is bound to the SHA-256 of the code, the contract, the input files and the output. Any change revokes it.
 - Known limitation, stated in the README: an agent with shell access on the same machine can bypass the CLI. In the demo and evals the agent has MCP tools only. Production use needs a separate service and identity.
 
 ### Security

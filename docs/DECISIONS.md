@@ -12,6 +12,20 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-24: Approval and publishing (OLE-97)
+
+**Context:** the PRD binds an approval to the SHA-256 of the code, the contract and the input files, and lets only a human approve, in a terminal. It does not say what happens to the output between the check and publishing, where versions go, or how a rejection works.
+**Decision:**
+- The hashes also cover the staged output and the catalog entries of the inputs. The output is what gets published, so without its hash a file swapped after the review would pass. The entries decide what counts as PII.
+- `run_pipeline` stores the hashes. `check_quality`, `request_approval`, the CLI and `publish_pipeline` compute them again and refuse if anything differs. A difference revokes the approval for good, also when the change is undone. A new version revokes it too.
+- Publishing looks at the approval and the gate results, never at the run status, which moves back when an earlier step runs again.
+- The CLI shows numbered code with control and invisible characters escaped, the gate results, and statistics and a sample read in the sandbox at that moment. PII is masked there too. Typing the pipeline name approves, `REJECT` rejects, anything else decides nothing. A rejected version cannot be requested again. The approver is the owner of the process, not a name from the environment.
+- The decision and its audit record are one transaction. The audit record of the publication names the approver too.
+- Versions go to `<state>/published/<name>/v<N>/`, with the files in `data/` and a `manifest.json`. The files are copied to a temporary directory, compared with the approved hash and then renamed, so a version is complete or absent. An approval is good for one publication.
+- A published run is closed. The next `save_pipeline` opens a new run with 5 attempts.
+
+**Consequences:** the approver needs Docker, because the sample is read again. `isatty` stops pipes and scripts by accident, not an agent with a shell: that is the known limitation of the PRD. Published files are not protected from the owner of the machine; `manifest.json` lets anyone check them.
+
 ## 2026-12-24: Gates G3 to G6 (OLE-96)
 
 **Context:** the PRD says what each gate checks, but not where the check runs, how strict the schema is, or how personal data is recognised.

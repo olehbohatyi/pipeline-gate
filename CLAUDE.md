@@ -50,9 +50,15 @@ The MCP server runs over stdio. `.mcp.json` registers it for Claude Code:
 uv run python -m spark_gate_mcp.server
 ```
 
-Run state and the audit log live in `.state/` (gitignored); `SPARK_GATE_MCP_STATE_DIR` moves them. Tests always use a temporary directory.
+The human approval CLI, which needs an interactive terminal:
 
-Planned entry points (from the PRD): `spark-gate-mcp approve <run_id>` is the human approval CLI, and a single command under `evals/runner` produces an eval report.
+```bash
+uv run spark-gate-mcp approve <run_id>
+```
+
+Run state, the audit log, staging and published versions live in `.state/` (gitignored); `SPARK_GATE_MCP_STATE_DIR` moves them. Tests always use a temporary directory.
+
+Planned entry point (from the PRD): a single command under `evals/runner` produces an eval report.
 
 ## Rules
 
@@ -79,7 +85,7 @@ Packages in `src/spark_gate_mcp/`: `server` (MCP tools, pydantic input validatio
 Invariants that cut across modules:
 
 - **There is no `approve` MCP tool.** Approval exists only in the CLI. It requires an interactive terminal and typing the pipeline name.
-- An approval is bound to the SHA-256 of the code, the contract and the input files. Any change revokes it, and `publish_pipeline` must re-check it.
+- An approval is bound to the SHA-256 of the code, the contract, the input files and the staged output. Any change revokes it, and `publish_pipeline` must re-check it.
 - The agent supplies only code and tests. The server builds every path.
 - Every pipeline has one signature: `transform(inputs: dict[str, DataFrame]) -> DataFrame`. Only the runner reads and writes data. Agent code never calls `spark.read` or `.write`.
 - Tool errors are returned as `{code, message, hint}` so the agent can correct itself. Keep Spark errors short and give a hint.

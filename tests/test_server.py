@@ -15,8 +15,8 @@ from mcp_types import CallToolResult
 
 from spark_gate_mcp.catalog import REPO_ROOT
 from spark_gate_mcp.catalog.sample import MAX_VALUE_CHARS, PII_MASK
+from spark_gate_mcp.runs import STATE_DIR_ENV
 from spark_gate_mcp.server import build_server
-from spark_gate_mcp.server.app import STATE_DIR_ENV
 
 READ_TOOLS = {"list_datasets", "describe_dataset", "get_contract", "get_run"}
 WRITE_TOOLS = {
@@ -25,6 +25,8 @@ WRITE_TOOLS = {
     "run_tests",
     "run_pipeline",
     "check_quality",
+    "request_approval",
+    "publish_pipeline",
 }
 
 

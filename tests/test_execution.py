@@ -1,6 +1,7 @@
 """run_tests and run_pipeline through the MCP server."""
 
 import json
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,7 @@ import anyio
 import pytest
 from mcp import Client
 
+from spark_gate_mcp.approval import collect_evidence
 from spark_gate_mcp.catalog import REPO_ROOT, load_catalog
 from spark_gate_mcp.catalog.sample import MIN_PARTIAL_CHARS, PII_MASK, PiiMask
 from spark_gate_mcp.runs import RunStatus, RunStore
@@ -98,7 +100,9 @@ def staged(state_dir: Path, run_id: str) -> list[Path]:
 
 
 @pytest.mark.sandbox
-def test_from_code_to_staging(call: Call, state_dir: Path) -> None:
+def test_from_code_to_a_published_version(
+    call: Call, state_dir: Path, at_terminal: Callable[..., tuple[int, str]]
+) -> None:
     run_id = call("save_pipeline", name="order_totals", code=ORDER_TOTALS, tests=TESTS)["run_id"]
     assert call("validate_pipeline", run_id=run_id)["status"] == "validated"
 
@@ -127,6 +131,21 @@ def test_from_code_to_staging(call: Call, state_dir: Path) -> None:
     assert checked["gates"] == [
         {"gate": g, "passed": True, "issues": []} for g in ("G3", "G4", "G5", "G6")
     ]
+
+    # The real command in a real terminal.
+    assert call("request_approval", run_id=run_id)["status"] == "pending_approval"
+    code, screen = at_terminal(
+        [sys.executable, "-m", "spark_gate_mcp.cli", "approve", run_id],
+        "Type order_totals to approve",
+        "order_totals",
+    )
+    assert code == 0, screen
+    assert "def transform" in screen
+    assert f"{len(orders)} rows" in screen
+    published = call("publish_pipeline", run_id=run_id)
+    assert (published["status"], published["version"]) == ("published", 1)
+    data = state_dir / "published/order_totals/v1/data"
+    assert {p.name for p in data.iterdir()} == {p.name for p in output.iterdir()}
 
     [history] = call("get_run", run_id=run_id)["history"]
     assert [(g["gate"], g["passed"]) for g in history["gates"]] == [
@@ -274,6 +293,8 @@ def fake_sandbox(
     def transform(*_: Any, staging: Path, **__: Any) -> SandboxResult:
         if isinstance(result, Exception):
             raise result
+        if result.output:
+            (staging / "output").mkdir(parents=True)
         return result
 
     monkeypatch.setattr("spark_gate_mcp.server.app.run_transform", transform)
@@ -304,7 +325,7 @@ def test_check_quality_needs_an_output(
     assert (body["code"], "run_pipeline" in body["hint"]) == ("step_required", True)
     RunStore(state_dir).record_gate(run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED)
     body = call("check_quality", run_id=run_id)
-    assert body["code"] == "step_required"
+    assert body["code"] == "output_stale"
     assert "no longer in staging" in body["message"]
 
 
@@ -312,8 +333,19 @@ def test_a_check_that_cannot_finish_decides_nothing(
     call: Call, ready: Callable[..., str], monkeypatch: pytest.MonkeyPatch, state_dir: Path
 ) -> None:
     run_id = ready(ORDER_TOTALS)
-    RunStore(state_dir).record_gate(run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED)
-    (state_dir / "staging" / run_id / "1" / "output").mkdir(parents=True)
+    output = state_dir / "staging" / run_id / "1" / "output"
+    output.mkdir(parents=True)
+    catalog = load_catalog()
+    evidence = collect_evidence(
+        ORDER_TOTALS,
+        REPO_ROOT / "contracts/customer_revenue.yaml",
+        [d for n in ("sales_orders", "order_items", "customers") if (d := catalog.get(n))],
+        REPO_ROOT,
+        output,
+    )
+    RunStore(state_dir).record_gate(
+        run_id, 1, "run", issues=[], passed_status=RunStatus.EXECUTED, evidence=evidence
+    )
     timeout = SandboxResult(SandboxStatus.TIMEOUT, "", 180)
     monkeypatch.setattr(
         "spark_gate_mcp.server.app.measure_output", lambda *_, **__: (timeout, None)

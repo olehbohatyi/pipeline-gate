@@ -13,6 +13,9 @@ dependencies = [
     "ruff>=0.17.7",
 ]
 
+[project.scripts]
+spark-gate-mcp = "spark_gate_mcp.cli:main"
+
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
 build-backend = "uv_build"
