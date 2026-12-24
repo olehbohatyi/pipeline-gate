@@ -258,7 +258,9 @@ def measure(table, inputs, contract, pii):
     names = {f.name: f"c{i}" for i, f in enumerate(fields)}
     types = {f.name: f.dataType.simpleString() for f in fields}
     wanted = {c["name"]: c["type"] for c in contract["columns"]}
-    unexpected = [n for n in types if n not in wanted]
+    # A second column with the same name is not in the contract either.
+    all_names = [f.name for f in fields]
+    unexpected = [n for i, n in enumerate(all_names) if n not in wanted or n in all_names[:i]]
     forbidden = {n.casefold() for n in contract["forbidden_columns"]}
     report = {
         "types": {n: types[n][:MAX_NAME_CHARS] if n in types else None for n in wanted},
@@ -272,7 +274,7 @@ def measure(table, inputs, contract, pii):
     steps = {
         "G4": ("columns", lambda: measure_columns(table, usable, inputs, contract)),
         "G5": ("totals", lambda: measure_totals(table, usable, inputs, contract)),
-        "G6": ("pii", lambda: find_pii(table, list(types), inputs, pii)),
+        "G6": ("pii", lambda: find_pii(table, all_names, inputs, pii)),
     }
     for gate, (key, step) in steps.items():
         try:

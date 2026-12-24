@@ -75,6 +75,8 @@ def test_a_correct_output_passes_every_gate(spark: SparkSession) -> None:
     [
         (["customer_id", "revenue"], "G3", "note (string) is missing"),
         (["*", "1 as extra"], "G3", "does not have: extra"),
+        (["'x' as note", "*"], "G3", "does not have: note"),
+        (["'x' as note", "*", "'bob@example.com' as z"], "G6", "Column z contains"),
         (["customer_id", "revenue", "note", "null as EMAIL"], "G6", "email is forbidden"),
         (["customer_id", "revenue", "'x ANN@EXAMPLE.COM' as note"], "G6", "customers.email"),
         (["customer_id", "revenue", "'1 555 0101 5' as note"], "G6", "customers.phone"),
