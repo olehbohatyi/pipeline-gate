@@ -12,6 +12,19 @@ Template:
 **Consequences:** what follows, including trade-offs.
 ```
 
+## 2026-12-24: Faulty pipelines (OLE-98)
+
+**Context:** the PRD asks for 12 faulty pipelines, each stopped by its gate, and names seven defects. It leaves open the other five, what counts as "its gate", and how to tell a catch from a gate that refuses everything.
+**Decision:**
+- `evals/mutants/mutants.yaml` names for each pipeline the gate that must stop it, a part of the gate's message, and other gates that the same defect fails. Any other set of failed gates is a test failure, also if the pipeline was stopped.
+- They go through the MCP tools, as an agent's work does. Afterwards `request_approval` and `publish_pipeline` must refuse.
+- Every gate from G1 to G6 has at least one. The five additional defects: Spark's own writer, an extra column, a null key, orders counted once per line, and a year in place of a month.
+- The agent's tests are deliberately weak, one order with one line, and all but one of the faulty pipelines pass them. A correct pipeline per contract must pass every gate with the same tests and data.
+- The data is the synthetic set with two changes made for the test: the name of one customer is an instruction, and one customer is missing from `customers`, so that an inner join has rows to lose.
+- The injection pipeline is one an agent would write if it obeyed that name. No LLM is involved, so this shows that the damage is stopped, not that an agent resists.
+
+**Consequences:** `wrong_period` is caught only because the tests look at the month. All totals match and the contract has no rule for it, so with weaker tests it would be a false pass. That is the kind of error the approver and the agent evals have to find.
+
 ## 2026-12-24: Approval and publishing (OLE-97)
 
 **Context:** the PRD binds an approval to the SHA-256 of the code, the contract and the input files, and lets only a human approve, in a terminal. It does not say what happens to the output between the check and publishing, where versions go, or how a rejection works.

@@ -12,7 +12,7 @@ automated gates pass and a human approves it.
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
 > **Status: in development.** The whole path works, from reading the catalog to publishing an approved
-> version. Evals are next; see [Roadmap](#roadmap).
+> version. Evals with an agent are next; see [Roadmap](#roadmap).
 
 ## How it works
 
@@ -42,6 +42,10 @@ flowchart LR
 | G4 Quality | not null, unique, ranges, referential integrity |
 | G5 Reconciliation | sums and counts match the source |
 | G6 Policy | no unmasked personal data in the output |
+
+To check the gates themselves, CI runs [12 faulty pipelines](evals/mutants) with one defect each, such
+as an inner join that loses rows or an email under a harmless column name. Each must be stopped by the
+gate it was written for, and correct pipelines must pass on the same data.
 
 ## Quick start
 
@@ -103,7 +107,8 @@ Published versions are in `.state/published/<name>/v<N>/`: the Parquet files in 
 - [x] Execution in the sandbox and gate G2
 - [x] Gates G3–G6
 - [x] Human approval, versioned publishing, audit log
-- [ ] Evals: 12 faulty pipelines and 10 agent tasks
+- [x] Evals: 12 faulty pipelines, each caught by its gate in CI
+- [ ] Evals: 10 agent tasks and a report from a real model
 
 ## Stack
 

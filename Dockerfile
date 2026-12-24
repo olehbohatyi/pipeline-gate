@@ -51,6 +51,7 @@ COPY catalog ./catalog
 COPY contracts ./contracts
 COPY data ./data
 COPY scripts ./scripts
+COPY evals ./evals
 RUN uv sync --locked
 USER app
 
