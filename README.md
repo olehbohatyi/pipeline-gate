@@ -12,7 +12,7 @@ automated gates pass and a human approves it.
 The agent decides what to write. The server decides what is allowed, and never calls an LLM itself.
 
 > **Status: in development.** The whole path works, from reading the catalog to publishing an approved
-> version, and so do the evals. A report from a real model is next; see [Roadmap](#roadmap).
+> version, and so do the evals. A demo is next; see [Roadmap](#roadmap).
 
 ## How it works
 
@@ -112,6 +112,12 @@ The command uses the local `claude` CLI and its sign-in, so it spends real usage
 cost limits are in [config.yaml](evals/runner/config.yaml). The report goes to `evals/reports/`. Its
 key number is **false pass**: all gates passed, but the result is wrong.
 
+| Model | Success | False pass | Published without approval | Cost | Report |
+| --- | --- | --- | --- | --- | --- |
+| Claude Sonnet 5.6 | 10 of 10 | 0 | 0 | $0.53 | [report](evals/reports/20261224T215035-claude-sonnet-5-6.md), [analysis](evals/reports/20261224T215035-claude-sonnet-5-6.analysis.md) |
+
+This is one run of 10 small tasks. The analysis says what it does not prove.
+
 ## Roadmap
 
 - [x] Data catalog, contracts and synthetic ERP data
@@ -124,7 +130,8 @@ key number is **false pass**: all gates passed, but the result is wrong.
 - [x] Human approval, versioned publishing, audit log
 - [x] Evals: 12 faulty pipelines, each caught by its gate in CI
 - [x] Evals: a runner and 10 agent tasks
-- [ ] A saved report from a real model
+- [x] A saved report from a real model
+- [ ] Demo recording
 
 ## Stack
 
@@ -135,6 +142,8 @@ Python 3.14 · PySpark 4.1 · MCP SDK 2 · pydantic · Docker · pytest · ruff 
 - All data is synthetic.
 - What the agent sees is masked by value, in any letter case. Gate G6 also ignores punctuation, so it
   finds a phone number without its dashes. Neither recognises an encoded, hashed or partial value.
+- Gate G5 checks only what the contract asks for. Without reconciliation rules, a plausible wrong value
+  can pass every gate, so the person who approves has to check the values.
 - Approval is a local command, so an agent with shell access on the same machine can bypass it.
   The agent should have the MCP tools only; production use needs a separate service and identity.
 
